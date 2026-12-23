@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import { getPrefs } from "@/server/prefs";
+import { dirOf, LANG_COOKIE, THEME_COOKIE } from "@/lib/i18n";
+import { PrefsProvider } from "@/components/prefs";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -6,10 +9,33 @@ export const metadata: Metadata = {
   description: "CRM, contracts, PR and operations control for the group's six companies",
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+/**
+ * Runs before first paint. The server already rendered with the cookie values, so normally this only
+ * mirrors them into localStorage. If the cookies are gone but localStorage still has a choice (cleared
+ * cookies, new session), it restores the cookies and applies the theme at once; a language mismatch
+ * needs one reload so the server can render the other language.
+ */
+const SYNC = `(function(){try{
+var d=document.documentElement,ck=document.cookie,L="${LANG_COOKIE}",T="${THEME_COOKIE}";
+function has(n){return ck.indexOf(n+"=")>-1}
+function put(n,v){document.cookie=n+"="+v+"; path=/; max-age=31536000; samesite=lax"}
+var t=localStorage.getItem(T),l=localStorage.getItem(L);
+if(!has(T)&&(t==="dark"||t==="light")){d.classList.remove("dark","light");d.classList.add(t);put(T,t)}
+else{localStorage.setItem(T,d.classList.contains("light")?"light":"dark")}
+if(!has(L)&&(l==="ar"||l==="en")){put(L,l);if(l!==d.lang){location.reload()}}
+else{localStorage.setItem(L,d.lang)}
+}catch(e){}})();`;
+
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const { lang, theme } = await getPrefs();
   return (
-    <html lang="en" dir="ltr">
-      <body className="min-h-screen font-sans">{children}</body>
+    <html lang={lang} dir={dirOf(lang)} className={theme} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: SYNC }} />
+      </head>
+      <body className="min-h-screen font-sans">
+        <PrefsProvider lang={lang} theme={theme}>{children}</PrefsProvider>
+      </body>
     </html>
   );
 }

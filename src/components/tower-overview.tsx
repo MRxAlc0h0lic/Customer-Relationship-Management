@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api-client";
 import { ago, compact, dateTime } from "@/lib/format";
 import { Badge, ErrorNote, Modal, Stat } from "./ui";
+import { usePrefs } from "./prefs";
 
 type Overview = {
   totals: Record<string, number>;
@@ -19,6 +20,8 @@ type Overview = {
 
 export function TowerOverview({ initial }: { initial: Overview }) {
   const [d, setD] = useState(initial);
+  const { lang, t: tr } = usePrefs();
+  const arrow = lang === "ar" ? "←" : "→";
   const [error, setError] = useState<string | null>(null);
   const [pausing, setPausing] = useState<Overview["companies"][number] | null>(null);
   const [reason, setReason] = useState("");
@@ -45,21 +48,21 @@ export function TowerOverview({ initial }: { initial: Overview }) {
     <div className="space-y-6">
       <ErrorNote error={error} />
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <Stat label="Group pipeline" value={compact(t.pipelineValue)} hint="open deal value, all companies" />
-        <Stat label="Won revenue" value={compact(t.wonValue)} />
-        <Stat label="Live users" value={<span className="text-emerald-300">{t.liveUsers}</span>} hint="active in the last 2 minutes" />
-        <Stat label="Active leads" value={t.activeLeads} hint={<span className={t.overdueTasks ? "text-rose-300" : ""}>{t.overdueTasks} overdue tasks</span>} />
-        <Stat label="Suspended users" value={t.suspendedUsers} />
-        <Stat label="Frozen workflows" value={t.frozenRecords} hint={<Link className="text-accent" href="/control-tower/frozen">review →</Link>} />
-        <Stat label="Failed logins (24h)" value={<span className={t.failedLogins24h >= 5 ? "text-rose-300" : ""}>{t.failedLogins24h}</span>} />
-        <Stat label="Paused companies" value={d.companies.filter((c) => c.operationsPaused).length} />
+        <Stat label={tr("ov.pipeline")} value={compact(t.pipelineValue)} hint={tr("ov.pipelineHint")} />
+        <Stat label={tr("ov.won")} value={compact(t.wonValue)} />
+        <Stat label={tr("ov.live")} value={<span className="text-emerald-300">{t.liveUsers}</span>} hint={tr("ov.liveHint")} />
+        <Stat label={tr("ov.leads")} value={t.activeLeads} hint={<span className={t.overdueTasks ? "text-rose-300" : ""}>{tr("ov.overdue", { n: t.overdueTasks })}</span>} />
+        <Stat label={tr("ov.suspended")} value={t.suspendedUsers} />
+        <Stat label={tr("ov.frozen")} value={t.frozenRecords} hint={<Link className="text-accent" href="/control-tower/frozen">{tr("ov.review")} {arrow}</Link>} />
+        <Stat label={tr("ov.failed")} value={<span className={t.failedLogins24h >= 5 ? "text-rose-300" : ""}>{t.failedLogins24h}</span>} />
+        <Stat label={tr("ov.paused")} value={d.companies.filter((c) => c.operationsPaused).length} />
       </div>
 
       <section className="panel overflow-x-auto p-5">
-        <div className="kicker mb-3">companies — operations switchboard</div>
+        <div className="kicker mb-3">{tr("ov.switchboard")}</div>
         <table className="table-base">
           <thead>
-            <tr><th>Company</th><th>Pipeline</th><th>Won</th><th>Leads</th><th>Overdue</th><th>PR active</th><th>Coverage reach</th><th>Team</th><th>Live</th><th>Operations</th></tr>
+            <tr>{(["ov.c.company", "ov.c.pipeline", "ov.c.won", "ov.c.leads", "ov.c.overdue", "ov.c.pr", "ov.c.reach", "ov.c.team", "ov.c.live", "ov.c.ops"] as const).map((k) => <th key={k}>{tr(k)}</th>)}</tr>
           </thead>
           <tbody>
             {d.companies.map((c) => (
@@ -68,7 +71,6 @@ export function TowerOverview({ initial }: { initial: Overview }) {
                   <Link href={`/c/${c.slug}`} className="flex items-center gap-2 hover:text-accent">
                     <span className="h-2 w-2 rounded-full" style={{ background: c.color }} />
                     <span className="font-medium">{c.name}</span>
-                    <span className="text-xs text-slate-500" dir="rtl">{c.nameAr}</span>
                   </Link>
                 </td>
                 <td className="font-mono">{compact(c.pipelineValue)} <span className="text-slate-500">({c.openDeals})</span></td>
@@ -82,10 +84,10 @@ export function TowerOverview({ initial }: { initial: Overview }) {
                 <td>
                   {c.operationsPaused ? (
                     <button className="btn !py-0.5 border border-amber-400/50 bg-amber-400/10 text-xs text-amber-200" onClick={() => setPaused(c.id, false)} title={c.pausedReason ?? ""}>
-                      ⏸ Paused — resume
+                      {tr("ov.resume")}
                     </button>
                   ) : (
-                    <button className="btn-ghost !py-0.5 text-xs" onClick={() => setPausing(c)}>● Running — pause</button>
+                    <button className="btn-ghost !py-0.5 text-xs" onClick={() => setPausing(c)}>{tr("ov.pause")}</button>
                   )}
                 </td>
               </tr>
@@ -96,9 +98,9 @@ export function TowerOverview({ initial }: { initial: Overview }) {
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
         <section className="panel p-5">
-          <div className="kicker mb-3">alerts</div>
+          <div className="kicker mb-3">{tr("ov.alerts")}</div>
           <ul className="space-y-2 text-sm">
-            {d.alerts.length === 0 && <li className="text-slate-500">All clear.</li>}
+            {d.alerts.length === 0 && <li className="text-slate-500">{tr("ov.clear")}</li>}
             {d.alerts.map((a, i) => (
               <li key={i} className="flex items-start gap-2">
                 <Badge tone={a.level === "critical" ? "rose" : a.level === "warning" ? "amber" : "sky"}>{a.level}</Badge>
@@ -108,15 +110,15 @@ export function TowerOverview({ initial }: { initial: Overview }) {
           </ul>
         </section>
         <section className="panel p-5">
-          <div className="kicker mb-3">live now</div>
+          <div className="kicker mb-3">{tr("ov.liveNow")}</div>
           <ul className="space-y-2 text-sm">
-            {d.liveUsers.length === 0 && <li className="text-slate-500">Nobody online.</li>}
+            {d.liveUsers.length === 0 && <li className="text-slate-500">{tr("ov.nobody")}</li>}
             {d.liveUsers.map((u) => (
               <li key={u.id} className="flex items-start justify-between gap-2">
                 <span>
-                  <span className="mr-2 inline-block h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
+                  <span className="me-2 inline-block h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
                   {u.name}
-                  <div className="ml-4 font-mono text-[11px] text-slate-500">{u.companyName ?? "launcher"} · {u.currentRoute}</div>
+                  <div className="ms-4 font-mono text-[11px] text-slate-500">{u.companyName ?? "launcher"} · {u.currentRoute}</div>
                 </span>
                 <span className="font-mono text-[11px] text-slate-500">{ago(u.lastSeenAt)}</span>
               </li>
@@ -125,8 +127,8 @@ export function TowerOverview({ initial }: { initial: Overview }) {
         </section>
         <section className="panel p-5">
           <div className="mb-3 flex items-center justify-between">
-            <div className="kicker">recent changes</div>
-            <Link className="text-xs text-accent hover:underline" href="/control-tower/audit">full trail →</Link>
+            <div className="kicker">{tr("ov.recent")}</div>
+            <Link className="text-xs text-accent hover:underline" href="/control-tower/audit">{tr("ov.fullTrail")} {arrow}</Link>
           </div>
           <ul className="space-y-2 text-sm">
             {d.recentAudit.map((a) => (
@@ -139,11 +141,11 @@ export function TowerOverview({ initial }: { initial: Overview }) {
         </section>
       </div>
 
-      <Modal open={!!pausing} onClose={() => setPausing(null)} title={`Pause operations — ${pausing?.name ?? ""}`}>
+      <Modal open={!!pausing} onClose={() => setPausing(null)} title={tr("ov.pauseTitle", { name: pausing?.name ?? "" })}>
         <form onSubmit={(e) => { e.preventDefault(); if (pausing) setPaused(pausing.id, true, reason || undefined); }} className="space-y-4">
-          <p className="text-sm text-slate-300">All non-founder writes in this company will be rejected (HTTP 423) until you resume. Reads stay available.</p>
-          <div><label className="label" htmlFor="pause-reason">Reason (shown to the team)</label><input id="pause-reason" className="input" value={reason} onChange={(e) => setReason(e.target.value)} /></div>
-          <div className="flex justify-end gap-2"><button type="button" className="btn-ghost" onClick={() => setPausing(null)}>Cancel</button><button className="btn-danger">Pause operations</button></div>
+          <p className="text-sm text-slate-300">{tr("ov.pauseBody")}</p>
+          <div><label className="label" htmlFor="pause-reason">{tr("ov.reason")}</label><input id="pause-reason" className="input" value={reason} onChange={(e) => setReason(e.target.value)} /></div>
+          <div className="flex justify-end gap-2"><button type="button" className="btn-ghost" onClick={() => setPausing(null)}>{tr("t.cancel")}</button><button className="btn-danger">{tr("ov.pauseBtn")}</button></div>
         </form>
       </Modal>
     </div>

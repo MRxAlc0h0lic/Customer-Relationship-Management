@@ -50,13 +50,13 @@ export function UsersAdmin({ users, companies, selfId }: { users: User[]; compan
     <div className="space-y-3">
       <div className="flex flex-wrap gap-2">
         <input className="input max-w-xs" placeholder="Search users…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search users" />
-        <button className="btn-primary ml-auto" onClick={() => setCreating(true)}>+ New user</button>
+        <button className="btn-primary ms-auto" onClick={() => setCreating(true)}>+ New user</button>
       </div>
       <ErrorNote error={error} />
       {notice && <div className="rounded-md border border-emerald-400/40 bg-emerald-400/10 px-3 py-2 font-mono text-sm text-emerald-200" role="status">{notice}</div>}
       <div className="panel overflow-x-auto">
         <table className="table-base">
-          <thead><tr><th>User</th><th>Memberships</th><th>Status</th><th>Last seen</th><th className="text-right">Actions</th></tr></thead>
+          <thead><tr><th>User</th><th>Memberships</th><th>Status</th><th>Last seen</th><th className="text-end">Actions</th></tr></thead>
           <tbody>
             {shown.map((u) => (
               <tr key={u.id}>
@@ -84,7 +84,7 @@ export function UsersAdmin({ users, companies, selfId }: { users: User[]; compan
                   {u.isSuspended && u.suspendedReason && <div className="mt-1 text-[11px] text-slate-500">{u.suspendedReason}</div>}
                 </td>
                 <td className="font-mono text-xs">{ago(u.lastSeenAt)}</td>
-                <td className="whitespace-nowrap text-right">
+                <td className="whitespace-nowrap text-end">
                   {u.systemRole !== "FOUNDER_ADMIN" && (
                     <div className="flex justify-end gap-1">
                       <button className="btn-ghost !py-0.5 text-xs" onClick={() => setManagingId(u.id)}>Roles</button>

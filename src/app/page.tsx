@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { db } from "@/server/db";
 import { companiesForActor, optionalActor } from "@/server/http";
+import { getPrefs } from "@/server/prefs";
 import { ROLE_LABELS } from "@/lib/rbac";
 import { COMPANY_META, LIFECYCLE_LABELS, SCALE_LABELS, SEGMENT_LABELS, type CompanyKind } from "@/lib/companies";
+import { lifecycleLabel, roleLabel, scaleLabel, segmentLabel, taglineFor } from "@/lib/i18n";
 import { compact } from "@/lib/format";
 import { Badge } from "@/components/ui";
-import { UserMenu } from "@/components/user-menu";
 import { Heartbeat } from "@/components/heartbeat";
+import { TopBar } from "@/components/top-bar";
 
 export const dynamic = "force-dynamic";
 
@@ -16,6 +18,7 @@ export const dynamic = "force-dynamic";
  * cards open the workspaces the account can enter and show live figures for them.
  */
 export default async function LauncherPage() {
+  const { lang, t } = await getPrefs();
   const actor = await optionalActor();
   const [all, mine] = await Promise.all([db.company.findMany({ orderBy: { createdAt: "asc" } }), actor ? companiesForActor(actor) : Promise.resolve([])]);
   const access = new Map(mine.map((c) => [c.id, c]));
@@ -33,39 +36,27 @@ export default async function LauncherPage() {
       )
     : [];
   const byId = Object.fromEntries(stats.map((s) => [s.id, s]));
+  const arrow = lang === "ar" ? "←" : "→";
 
   return (
     <div className="min-h-screen">
-      <header className="sticky top-0 z-30 border-b border-ink-600/70 bg-ink-950/85 backdrop-blur">
-        <div className="mx-auto flex h-14 max-w-[1500px] items-center gap-4 px-4">
-          <Link href="/" className="flex items-center gap-2">
-            <span className="flex h-7 w-7 items-center justify-center rounded-md border border-accent/50 font-mono text-xs text-accent shadow-glow">CT</span>
-            <span className="hidden text-sm font-semibold tracking-wide text-white md:inline">CONTROL TOWER</span>
-          </Link>
-          <div className="ml-auto flex items-center gap-3">
-            {actor?.isFounder && <Link href="/control-tower" className="btn-ghost text-xs">Founder Tower</Link>}
-            {actor ? <UserMenu name={actor.name} email={actor.email} isFounder={actor.isFounder} /> : <Link href="/login" className="btn-ghost text-xs">Admin sign in</Link>}
-          </div>
-        </div>
-      </header>
+      <TopBar
+        user={actor ? { name: actor.name, email: actor.email, isFounder: actor.isFounder } : null}
+        companies={mine.map((c) => ({ slug: c.slug, name: c.name, color: c.color, role: c.role, suspended: c.suspended }))}
+      />
       {actor && <Heartbeat companyIds={Object.fromEntries(mine.map((c) => [c.slug, c.id]))} />}
 
       <main className="mx-auto max-w-[1500px] px-4 py-8">
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <div className="kicker">company launcher</div>
-            <h1 className="mt-1 text-2xl font-semibold text-white">Which company workspace do you want to enter?</h1>
-            <p className="mt-1 text-sm text-slate-400" dir="rtl">أي مساحة عمل تريد الدخول إليها؟</p>
-            <p className="mt-2 text-sm text-slate-400">
-              {actor
-                ? `Signed in as ${actor.name}. Every screen and API call inside a workspace is scoped to that company.`
-                : "Choose a company to sign in. Accounts are created by invitation from a company admin."}
-            </p>
+            <div className="kicker">{t("launcher.kicker")}</div>
+            <h1 className="mt-1 text-2xl font-semibold text-white">{t("launcher.title")}</h1>
+            <p className="mt-2 text-sm text-slate-400">{actor ? t("launcher.signedIn", { name: actor.name }) : t("launcher.public")}</p>
           </div>
           {actor?.isFounder && (
-            <div className="flex items-center gap-1 rounded-lg border border-ink-600 bg-ink-900/60 p-1 text-sm" role="group" aria-label="Destination">
-              <span className="rounded-md bg-accent/15 px-3 py-1.5 font-medium text-accent">Company workspaces</span>
-              <Link href="/control-tower" className="rounded-md px-3 py-1.5 text-amber-300 hover:bg-amber-400/10">Founder Control Tower →</Link>
+            <div className="pill !h-9" role="group" aria-label={t("launcher.workspaces")}>
+              <span className="pill-opt" aria-pressed="true">{t("launcher.workspaces")}</span>
+              <Link href="/control-tower" className="pill-opt !text-amber-300">{t("launcher.towerLink")} {arrow}</Link>
             </div>
           )}
         </div>
@@ -78,62 +69,56 @@ export default async function LauncherPage() {
             const canEnter = !!a && !a.suspended;
             const preLaunch = c.lifecycleStatus === "PRE_LAUNCH";
             const href = canEnter ? `/c/${c.slug}` : !actor ? `/login?company=${c.slug}` : null;
+            const title = c.legalName && c.legalName !== c.name ? c.legalName : c.name;
             const card = (
               <>
-                <div className="absolute left-0 top-0 h-full w-1" style={{ background: c.color }} />
-                <div className="flex items-center gap-1.5 border-b border-ink-700 pb-3" aria-hidden>
-                  <span className="h-2.5 w-2.5 rounded-full" style={{ background: c.color }} />
-                  <span className="h-2.5 w-2.5 rounded-full bg-ink-600" />
-                  <span className="h-2.5 w-2.5 rounded-full bg-ink-600" />
-                  <span className="ml-2 font-mono text-[10px] uppercase tracking-wider text-slate-500">0{i + 1} · /c/{c.slug}</span>
-                </div>
-                <div className="mt-3 flex items-start justify-between gap-2">
-                  <div>
-                    <div className="text-lg font-semibold text-white">{c.legalName && c.legalName !== c.name ? c.legalName : c.name}</div>
-                    <div className="text-sm text-slate-400" dir="rtl">{c.nameAr}</div>
-                  </div>
-                  <div className="flex flex-col items-end gap-1">
-                    {a && <Badge tone="sky">{ROLE_LABELS[a.role]}</Badge>}
-                    {actor && !a && <Badge>no access</Badge>}
-                    {preLaunch && <Badge tone="violet">{LIFECYCLE_LABELS.PRE_LAUNCH}</Badge>}
-                    {actor && c.operationsPaused && <Badge tone="amber">ops paused</Badge>}
-                    {a?.suspended && <Badge tone="rose">access suspended</Badge>}
+                <div className="absolute inset-y-0 start-0 w-1" style={{ background: c.color }} />
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-[11px] text-slate-500">0{i + 1}</span>
+                  <div className="flex flex-wrap justify-end gap-1">
+                    {a && <Badge tone="sky">{roleLabel(lang, a.role, ROLE_LABELS[a.role])}</Badge>}
+                    {actor && !a && <Badge>{t("launcher.noAccess")}</Badge>}
+                    {preLaunch && <Badge tone="violet">{lifecycleLabel(lang, "PRE_LAUNCH", LIFECYCLE_LABELS.PRE_LAUNCH)}</Badge>}
+                    {actor && c.operationsPaused && <Badge tone="amber">{t("launcher.opsPaused")}</Badge>}
+                    {a?.suspended && <Badge tone="rose">{t("launcher.suspended")}</Badge>}
                   </div>
                 </div>
-                <p className="mt-2 text-xs text-slate-400">{meta.tagline}</p>
+                <div className="mt-3 flex items-center gap-2">
+                  <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: c.color, boxShadow: `0 0 10px ${c.color}` }} />
+                  <h2 className="text-lg font-semibold leading-tight text-white" dir="ltr">{title}</h2>
+                </div>
+                <p className="mt-1.5 text-sm text-slate-400">{taglineFor(lang, c.kind, meta.tagline)}</p>
                 <div className="mt-3 flex flex-wrap gap-1.5">
-                  <Badge>{SEGMENT_LABELS[c.targetSegment]}</Badge>
-                  {c.foundedYear && <Badge>est. {c.foundedYear}</Badge>}
-                  {actor && c.scaleTier === "LARGE_DB" && <Badge tone="sky">{SCALE_LABELS.LARGE_DB}</Badge>}
+                  <Badge>{segmentLabel(lang, c.targetSegment, SEGMENT_LABELS[c.targetSegment])}</Badge>
+                  {c.foundedYear && <Badge>{t("launcher.est", { year: c.foundedYear })}</Badge>}
+                  {actor && c.scaleTier === "LARGE_DB" && <Badge tone="sky">{scaleLabel(lang, "LARGE_DB", SCALE_LABELS.LARGE_DB)}</Badge>}
                 </div>
                 {s && (
-                  <div className="mt-4 grid grid-cols-3 gap-2 font-mono text-sm">
-                    <div><div className="text-[10px] uppercase text-slate-500">open deals</div><div className="text-white">{s.openDeals}</div></div>
-                    <div><div className="text-[10px] uppercase text-slate-500">pipeline</div><div className="text-white">{compact(s.pipeline)}</div></div>
-                    <div><div className="text-[10px] uppercase text-slate-500">my open tasks</div><div className="text-white">{s.myTasks}</div></div>
+                  <div className="mt-4 grid grid-cols-3 gap-2 border-t border-ink-700 pt-3 text-sm">
+                    <div><div className="text-[11px] text-slate-500">{t("launcher.openDeals")}</div><div className="font-mono text-white">{s.openDeals}</div></div>
+                    <div><div className="text-[11px] text-slate-500">{t("launcher.pipeline")}</div><div className="font-mono text-white">{compact(s.pipeline)}</div></div>
+                    <div><div className="text-[11px] text-slate-500">{t("launcher.myTasks")}</div><div className="font-mono text-white">{s.myTasks}</div></div>
                   </div>
                 )}
-                {actor && !canEnter && (
-                  <p className="mt-4 text-xs text-slate-500">{a?.suspended ? "Your access to this workspace is suspended." : "Your account is not a member of this workspace. Ask its admin for access."}</p>
-                )}
-                <div className={`btn-ghost mt-4 w-full text-center ${href ? "group-hover:border-accent/60" : "cursor-not-allowed opacity-40"}`}>
-                  {canEnter ? "Enter workspace →" : !actor ? `Sign in to ${c.name} →` : "Locked"}
+                {actor && !canEnter && <p className="mt-4 text-xs text-slate-500">{a?.suspended ? t("launcher.suspendedNote") : t("launcher.notMemberNote")}</p>}
+                <div className={`btn-ghost mt-4 w-full ${href ? "group-hover:border-accent/60 group-hover:text-white" : "cursor-not-allowed opacity-50"}`}>
+                  {canEnter ? `${t("launcher.enter")} ${arrow}` : !actor ? `${t("launcher.signInTo", { name: c.name })} ${arrow}` : t("launcher.locked")}
                 </div>
               </>
             );
             return href ? (
-              <Link key={c.id} href={href} className="panel group relative block overflow-hidden p-5 transition hover:border-accent/50 hover:shadow-glow" aria-label={canEnter ? `Enter ${c.name} workspace` : `Sign in to ${c.name}`}>
+              <Link key={c.id} href={href} className="panel group relative block overflow-hidden p-5 transition hover:border-accent/50 hover:shadow-glow" aria-label={canEnter ? t("launcher.enter") + ": " + c.name : t("launcher.signInTo", { name: c.name })}>
                 {card}
               </Link>
             ) : (
-              <div key={c.id} className="panel relative overflow-hidden p-5 opacity-60" aria-disabled>
+              <div key={c.id} className="panel relative overflow-hidden p-5" aria-disabled>
                 {card}
-                <Link href={`/login?company=${c.slug}`} className="mt-2 block text-center text-xs text-accent hover:underline">Use a different account</Link>
+                <Link href={`/login?company=${c.slug}`} className="mt-2 block text-center text-xs text-accent hover:underline">{t("launcher.otherAccount")}</Link>
               </div>
             );
           })}
         </div>
-        {actor && mine.length === 0 && <p className="mt-6 text-sm text-slate-400">Your account is not assigned to any company yet. Ask a company admin.</p>}
+        {actor && mine.length === 0 && <p className="mt-6 text-sm text-slate-400">{t("launcher.noCompanies")}</p>}
       </main>
     </div>
   );

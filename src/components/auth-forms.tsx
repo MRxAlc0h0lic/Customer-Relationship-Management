@@ -5,48 +5,54 @@ import { useRouter } from "next/navigation";
 import { apiFetch } from "@/lib/api-client";
 import { emailTypoHint } from "@/lib/email-hints";
 import { ErrorNote } from "./ui";
+import { usePrefs } from "./prefs";
+import { taglineFor } from "@/lib/i18n";
 
 export interface PublicCompany {
   slug: string;
   name: string;
-  nameAr: string;
+  shortName: string;
+  kind: string;
   color: string;
   tagline: string;
 }
 
 function CompanyBanner({ company }: { company: PublicCompany | null }) {
+  const { lang, t } = usePrefs();
   if (!company) {
     return (
       <div>
-        <div className="kicker">secure access</div>
-        <h1 className="mt-1 text-lg font-semibold text-white">Control Tower</h1>
+        <div className="kicker">{t("auth.secure")}</div>
+        <h1 className="mt-1 text-lg font-semibold text-white">{t("brand")}</h1>
         <p className="mt-1 text-xs text-slate-400">Plan B · Lead Organization · Pixel Studio · Lead Events · HIS · Vibes</p>
       </div>
     );
   }
   return (
     <div>
-      <div className="kicker">sign in to</div>
+      <div className="kicker">{t("auth.signInTo")}</div>
       <div className="mt-1 flex items-center gap-2">
         <span className="h-2.5 w-2.5 rounded-full" style={{ background: company.color, boxShadow: `0 0 12px ${company.color}` }} />
-        <h1 className="text-lg font-semibold text-white">{company.name}</h1>
+        <h1 className="text-lg font-semibold text-white" dir="ltr">{company.name}</h1>
       </div>
-      <p className="text-xs text-slate-400" dir="rtl">{company.nameAr}</p>
-      <p className="mt-1 text-xs text-slate-500">{company.tagline}</p>
+      <p className="mt-1 text-xs text-slate-400">{taglineFor(lang, company.kind, company.tagline)}</p>
     </div>
   );
 }
 
 function EmailField({ value, onChange, id }: { value: string; onChange: (v: string) => void; id: string }) {
   const hint = emailTypoHint(value);
+  const { t } = usePrefs();
+  const [before, after] = t("auth.typo", { email: "\u0000" }).split("\u0000");
   return (
     <div>
-      <label className="label" htmlFor={id}>Email</label>
-      <input id={id} className="input" type="email" autoComplete="username" required value={value} onChange={(e) => onChange(e.target.value)} />
+      <label className="label" htmlFor={id}>{t("auth.email")}</label>
+      <input id={id} className="input" dir="ltr" type="email" autoComplete="username" required value={value} onChange={(e) => onChange(e.target.value)} />
       {hint && (
         <p className="mt-1 text-xs text-amber-300" role="status">
-          Possible typo: did you mean{" "}
-          <button type="button" className="underline" onClick={() => onChange(hint)}>{hint}</button>?
+          {before}
+          <button type="button" className="underline" dir="ltr" onClick={() => onChange(hint)}>{hint}</button>
+          {after}
         </p>
       )}
     </div>
@@ -65,6 +71,7 @@ function destination(company: PublicCompany | null, access: string[], next: stri
 
 export function LoginForm({ company, next }: { company: PublicCompany | null; next: string | null }) {
   const router = useRouter();
+  const { lang, t } = usePrefs();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -82,14 +89,14 @@ export function LoginForm({ company, next }: { company: PublicCompany | null; ne
         const to = destination(company, r.access, next);
         if (typeof to === "string") router.replace(to);
         else {
-          setError(`Signed in, but this account has no access to ${to.denied}. Ask its admin to add you, or open another company.`);
+          setError(t("auth.noAccessTo", { name: to.denied }));
           router.refresh();
           return;
         }
       }
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Login failed");
+      setError(err instanceof Error ? err.message : t("auth.loginFailed"));
     } finally {
       setBusy(false);
     }
@@ -100,14 +107,14 @@ export function LoginForm({ company, next }: { company: PublicCompany | null; ne
       <CompanyBanner company={company} />
       <EmailField id="email" value={email} onChange={setEmail} />
       <div>
-        <label className="label" htmlFor="password">Password</label>
+        <label className="label" htmlFor="password">{t("auth.password")}</label>
         <input id="password" className="input" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
       </div>
       <ErrorNote error={error} />
-      <button className="btn-primary w-full" disabled={busy}>{busy ? "Authenticating…" : "Sign in"}</button>
+      <button className="btn-primary w-full" disabled={busy}>{busy ? t("auth.authenticating") : t("auth.signIn")}</button>
       <div className="flex justify-between text-xs">
-        <Link href="/" className="text-slate-400 hover:text-white">← All companies</Link>
-        <Link href={company ? `/signup?company=${company.slug}` : "/signup"} className="text-accent hover:underline">Create account (invited emails)</Link>
+        <Link href="/" className="text-slate-400 hover:text-white">{lang === "ar" ? "→" : "←"} {t("auth.allCompanies")}</Link>
+        <Link href={company ? `/signup?company=${company.slug}` : "/signup"} className="text-accent hover:underline">{t("auth.createAccount")}</Link>
       </div>
     </form>
   );
@@ -115,6 +122,7 @@ export function LoginForm({ company, next }: { company: PublicCompany | null; ne
 
 export function SignupForm({ company }: { company: PublicCompany | null }) {
   const router = useRouter();
+  const { lang, t } = usePrefs();
   const [f, setF] = useState({ email: "", name: "", nameAr: "", password: "", confirm: "" });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -130,7 +138,7 @@ export function SignupForm({ company }: { company: PublicCompany | null }) {
       router.replace(typeof to === "string" ? to : r.access[0] ? `/c/${r.access[0]}` : "/");
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Sign-up failed");
+      setError(err instanceof Error ? err.message : t("auth.signupFailed"));
     } finally {
       setBusy(false);
     }
@@ -139,30 +147,30 @@ export function SignupForm({ company }: { company: PublicCompany | null }) {
   return (
     <form onSubmit={submit} className="panel w-full max-w-sm space-y-4 p-8 shadow-glow">
       <CompanyBanner company={company} />
-      <p className="text-xs text-slate-400">Only emails a company admin has added to the access list can create an account. Your role is the one the admin approved.</p>
+      <p className="text-xs text-slate-400">{t("auth.signupIntro")}</p>
       <EmailField id="su-email" value={f.email} onChange={set("email")} />
       <div>
-        <label className="label" htmlFor="su-name">Full name</label>
+        <label className="label" htmlFor="su-name">{t("auth.fullName")}</label>
         <input id="su-name" className="input" required value={f.name} onChange={(e) => set("name")(e.target.value)} />
       </div>
       <div>
-        <label className="label" htmlFor="su-nameAr">Arabic name (optional)</label>
+        <label className="label" htmlFor="su-nameAr">{t("auth.nameAr")}</label>
         <input id="su-nameAr" className="input" dir="rtl" value={f.nameAr} onChange={(e) => set("nameAr")(e.target.value)} />
       </div>
       <div>
-        <label className="label" htmlFor="su-pw">Password</label>
+        <label className="label" htmlFor="su-pw">{t("auth.password")}</label>
         <input id="su-pw" className="input" type="password" autoComplete="new-password" required value={f.password} onChange={(e) => set("password")(e.target.value)} />
-        <p className="mt-1 text-[11px] text-slate-500">At least 10 characters with upper- and lower-case letters and a digit.</p>
+        <p className="mt-1 text-[11px] text-slate-500">{t("auth.passwordRule")}</p>
       </div>
       <div>
-        <label className="label" htmlFor="su-confirm">Confirm password</label>
+        <label className="label" htmlFor="su-confirm">{t("auth.confirm")}</label>
         <input id="su-confirm" className="input" type="password" autoComplete="new-password" required value={f.confirm} onChange={(e) => set("confirm")(e.target.value)} />
       </div>
       <ErrorNote error={error} />
-      <button className="btn-primary w-full" disabled={busy}>{busy ? "Creating account…" : "Create account"}</button>
+      <button className="btn-primary w-full" disabled={busy}>{busy ? t("auth.creating") : t("ctx.signUp")}</button>
       <div className="flex justify-between text-xs">
-        <Link href="/" className="text-slate-400 hover:text-white">← All companies</Link>
-        <Link href={company ? `/login?company=${company.slug}` : "/login"} className="text-accent hover:underline">Already have an account?</Link>
+        <Link href="/" className="text-slate-400 hover:text-white">{lang === "ar" ? "→" : "←"} {t("auth.allCompanies")}</Link>
+        <Link href={company ? `/login?company=${company.slug}` : "/login"} className="text-accent hover:underline">{t("auth.haveAccount")}</Link>
       </div>
     </form>
   );

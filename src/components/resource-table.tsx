@@ -6,6 +6,9 @@ import type { FieldDef } from "@/lib/resources";
 import { date, dateTime, money } from "@/lib/format";
 import { RecordForm, invalidateOptions, type CustomFieldLite } from "./record-form";
 import { Badge, Empty, ErrorNote, Modal, StatusBadge } from "./ui";
+import { usePrefs } from "./prefs";
+import { fieldLabel, statusLabel, type T } from "@/lib/i18n";
+import { RESOURCES } from "@/lib/resources";
 
 export interface TablePerms {
   create: boolean;
@@ -58,6 +61,8 @@ export function ResourceTable({
   scaleTier?: string;
 }) {
   const large = scaleTier === "LARGE_DB";
+  const { lang, t } = usePrefs();
+  const what = lang === "ar" ? (RESOURCES[resourceKey]?.labelAr ?? fieldLabel(lang, singular)) : singular.toLowerCase();
   const [data, setData] = useState<ListResponse | null>(null);
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
@@ -98,7 +103,7 @@ export function ResourceTable({
         if (scroller.current) scroller.current.scrollTop = 0;
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to load");
+      setError(e instanceof Error ? e.message : t("f.failed"));
     }
   }, [endpoint, query, large]);
 
@@ -120,7 +125,7 @@ export function ResourceTable({
         return { ...d, rows: [...d.rows, ...res.rows], labels, nextCursor: res.nextCursor };
       });
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to load more");
+      setError(e instanceof Error ? e.message : t("f.failed"));
     } finally {
       setLoadingMore(false);
     }
@@ -144,7 +149,7 @@ export function ResourceTable({
       invalidateOptions();
       await load();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Action failed");
+      setError(e instanceof Error ? e.message : t("f.failed"));
     }
   }
 
@@ -171,7 +176,7 @@ export function ResourceTable({
       case "boolean":
         return v ? <span className="text-emerald-300">✓</span> : <span className="text-slate-600">—</span>;
       case "url":
-        return v ? <a className="text-accent hover:underline" href={String(v)} target="_blank" rel="noreferrer noopener">link ↗</a> : "—";
+        return v ? <a className="text-accent hover:underline" href={String(v)} target="_blank" rel="noreferrer noopener">{t("t.link")} ↗</a> : "—";
       case "tags":
         return Array.isArray(v) ? <div className="flex flex-wrap gap-1">{v.map((t) => <Badge key={String(t)}>{String(t)}</Badge>)}</div> : "—";
       default:
@@ -192,32 +197,32 @@ export function ResourceTable({
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <input className="input max-w-xs" placeholder={`Search ${singular.toLowerCase()}s…`} value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} aria-label="Search" />
+        <input className="input max-w-xs" placeholder={t("t.search")} value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} aria-label={t("t.searchAria")} />
         {filterField && (
-          <select className="input max-w-[180px]" value={filters[filterField.name] ?? ""} onChange={(e) => { setFilters((p) => ({ ...p, [filterField.name]: e.target.value })); setPage(1); }} aria-label={`Filter by ${filterField.label}`}>
-            <option value="">All {filterField.label.toLowerCase()}</option>
-            {filterField.options?.map((o) => <option key={o} value={o}>{o.replace(/_/g, " ")}</option>)}
+          <select className="input max-w-[180px]" value={filters[filterField.name] ?? ""} onChange={(e) => { setFilters((p) => ({ ...p, [filterField.name]: e.target.value })); setPage(1); }} aria-label={fieldLabel(lang, filterField.label)}>
+            <option value="">{t("t.all", { field: fieldLabel(lang, filterField.label) })}</option>
+            {filterField.options?.map((o) => <option key={o} value={o}>{statusLabel(lang, o)}</option>)}
           </select>
         )}
         <label className="flex items-center gap-1 text-xs text-slate-400">
-          created
-          <input type="date" className="input !w-auto !py-1" value={range.from} onChange={(e) => { setRange((r) => ({ ...r, from: e.target.value })); setPage(1); }} aria-label="Created from" />
+          {t("t.created")}
+          <input type="date" className="input !w-auto !py-1" value={range.from} onChange={(e) => { setRange((r) => ({ ...r, from: e.target.value })); setPage(1); }} aria-label={t("t.from")} />
           –
-          <input type="date" className="input !w-auto !py-1" value={range.to} onChange={(e) => { setRange((r) => ({ ...r, to: e.target.value })); setPage(1); }} aria-label="Created to" />
+          <input type="date" className="input !w-auto !py-1" value={range.to} onChange={(e) => { setRange((r) => ({ ...r, to: e.target.value })); setPage(1); }} aria-label={t("t.to")} />
         </label>
         {perms.isAdmin && resourceKey !== "contacts" && (
           <label className="flex items-center gap-1.5 text-xs text-slate-400">
-            <input type="checkbox" checked={showDeleted} onChange={(e) => setShowDeleted(e.target.checked)} /> show deleted
+            <input type="checkbox" checked={showDeleted} onChange={(e) => setShowDeleted(e.target.checked)} /> {t("t.showDeleted")}
           </label>
         )}
-        <div className="ml-auto flex gap-2">
+        <div className="ms-auto flex gap-2">
           {perms.export && (
             <>
-              <a className="btn-ghost" href={`/api/c/${company}/export/${resourceKey}?format=csv`}>Export CSV</a>
-              <a className="btn-ghost" href={`/api/c/${company}/export/${resourceKey}?format=xlsx`}>Excel</a>
+              <a className="btn-ghost" href={`/api/c/${company}/export/${resourceKey}?format=csv`}>{t("t.exportCsv")}</a>
+              <a className="btn-ghost" href={`/api/c/${company}/export/${resourceKey}?format=xlsx`}>{t("t.excel")}</a>
             </>
           )}
-          {perms.create && <button className="btn-primary" onClick={() => setCreating(true)}>+ New {hideTitle ? "" : singular.toLowerCase()}</button>}
+          {perms.create && <button className="btn-primary" onClick={() => setCreating(true)}>+ {t("t.new")}</button>}
         </div>
       </div>
 
@@ -230,15 +235,15 @@ export function ResourceTable({
         onScroll={large ? onScroll : undefined}
       >
         {!data ? (
-          <div className="p-6 text-sm text-slate-500">Loading…</div>
+          <div className="p-6 text-sm text-slate-500">{t("t.loading")}</div>
         ) : data.rows.length === 0 ? (
-          <div className="p-4"><Empty>No {singular.toLowerCase()}s yet.</Empty></div>
+          <div className="p-4"><Empty>{t("t.empty")}</Empty></div>
         ) : (
           <table className="table-base">
             <thead className={large ? "sticky top-0 z-10 bg-ink-900" : undefined}>
               <tr>
-                {columns.map((c) => <th key={c.name}>{c.label}</th>)}
-                <th className="text-right">Actions</th>
+                {columns.map((c) => <th key={c.name}>{fieldLabel(lang, c.label)}</th>)}
+                <th className="text-end">{t("t.actions")}</th>
               </tr>
             </thead>
             <tbody>
@@ -246,27 +251,27 @@ export function ResourceTable({
               {data.rows.slice(win.start, win.end).map((row) => (
                 <tr key={row.id as string} className={`${row.deletedAt ? "opacity-50" : ""} ${large ? "whitespace-nowrap" : ""}`} style={large ? { height: ROW_H } : undefined}>
                   {columns.map((c) => <td key={c.name}>{cell(c, row)}</td>)}
-                  <td className="whitespace-nowrap text-right">
+                  <td className="whitespace-nowrap text-end">
                     <div className="flex justify-end gap-1">
-                      {!!row.isFrozen && <Badge tone="amber">frozen</Badge>}
+                      {!!row.isFrozen && <Badge tone="amber">{t("t.frozen")}</Badge>}
                       {row.deletedAt ? (
-                        perms.isAdmin && <button className="btn-ghost !py-0.5 text-xs" onClick={() => act(() => apiFetch(`${item(row.id)}/restore`, { method: "POST" }))}>Restore</button>
+                        perms.isAdmin && <button className="btn-ghost !py-0.5 text-xs" onClick={() => act(() => apiFetch(`${item(row.id)}/restore`, { method: "POST" }))}>{t("t.restore")}</button>
                       ) : (
                         <>
-                          <RowExtras company={company} resourceKey={resourceKey} row={row} perms={perms} act={act} item={item} open={(kind) => setDialog({ kind, row })} />
-                          {resourceKey === "contacts" && <Link className="btn-ghost !py-0.5 text-xs" href={`/c/${company}/contacts/${row.id}`}>Graph</Link>}
-                          <button className="btn-ghost !py-0.5 text-xs" onClick={() => setEditing(row)}>{perms.update ? "Edit" : "View"}</button>
+                          <RowExtras t={t} company={company} resourceKey={resourceKey} row={row} perms={perms} act={act} item={item} open={(kind) => setDialog({ kind, row })} />
+                          {resourceKey === "contacts" && <Link className="btn-ghost !py-0.5 text-xs" href={`/c/${company}/contacts/${row.id}`}>{t("t.graph")}</Link>}
+                          <button className="btn-ghost !py-0.5 text-xs" onClick={() => setEditing(row)}>{perms.update ? t("t.edit") : t("t.view")}</button>
                           {freezable && perms.isFounder && (
                             <button className="btn-ghost !py-0.5 text-xs" onClick={() => act(() => apiFetch(`/api/c/${company}/r/${resourceKey}/${row.id}/freeze`, { method: "POST", json: { frozen: !row.isFrozen } }))}>
-                              {row.isFrozen ? "Unfreeze" : "Freeze"}
+                              {row.isFrozen ? t("t.unfreeze") : t("t.freeze")}
                             </button>
                           )}
                           {perms.delete && (
                             <button
                               className="btn-danger !py-0.5 text-xs"
-                              onClick={() => confirmAndRun(`Delete this ${singular.toLowerCase()}? It can be restored by an admin.`, () => act(() => apiFetch(item(row.id), { method: "DELETE" })))}
+                              onClick={() => confirmAndRun(t("t.confirmDelete"), () => act(() => apiFetch(item(row.id), { method: "DELETE" })))}
                             >
-                              Delete
+                              {t("t.delete")}
                             </button>
                           )}
                         </>
@@ -284,30 +289,30 @@ export function ResourceTable({
       {large && data && data.rows.length > 0 && (
         <div className="flex items-center justify-end gap-3 text-xs text-slate-400" role="status">
           <span>
-            Showing {data.rows.length.toLocaleString()}
-            {data.total >= 0 ? ` of ${data.total.toLocaleString()}` : ""} records · large-database mode (keyset pages, virtualized rows)
+            {t("t.showing", { n: data.rows.length.toLocaleString() })}
+            {data.total >= 0 ? t("t.of", { n: data.total.toLocaleString() }) : ""} {t("t.largeMode")}
           </span>
           {data.nextCursor && (
-            <button className="btn-ghost !py-0.5" disabled={loadingMore} onClick={() => void loadMore()}>{loadingMore ? "Loading…" : "Load more"}</button>
+            <button className="btn-ghost !py-0.5" disabled={loadingMore} onClick={() => void loadMore()}>{loadingMore ? t("t.loading") : t("t.loadMore")}</button>
           )}
         </div>
       )}
 
       {!large && data && data.total > data.pageSize && (
         <div className="flex items-center justify-end gap-2 text-xs text-slate-400">
-          <span>{data.total} records</span>
-          <button className="btn-ghost !py-0.5" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>Prev</button>
+          <span>{t("t.records", { n: data.total })}</span>
+          <button className="btn-ghost !py-0.5" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>{t("t.prev")}</button>
           <span>{page} / {totalPages}</span>
-          <button className="btn-ghost !py-0.5" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>Next</button>
+          <button className="btn-ghost !py-0.5" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>{t("t.next")}</button>
         </div>
       )}
 
-      <Modal open={creating} onClose={() => setCreating(false)} title={`New ${singular.toLowerCase()}`} wide>
+      <Modal open={creating} onClose={() => setCreating(false)} title={t("t.newTitle", { what })} wide>
         <RecordForm
           company={company}
           fields={fields}
           customFields={customFields}
-          submitLabel="Create"
+          submitLabel={t("f.create")}
           onSubmit={async (d) => {
             await apiFetch(endpoint, { method: "POST", json: d });
             setCreating(false);
@@ -317,7 +322,7 @@ export function ResourceTable({
         />
       </Modal>
 
-      <Modal open={!!editing} onClose={() => setEditing(null)} title={`${perms.update ? "Edit" : "View"} ${singular.toLowerCase()}`} wide>
+      <Modal open={!!editing} onClose={() => setEditing(null)} title={t(perms.update ? "t.editTitle" : "t.viewTitle", { what })} wide>
         {editing && (
           <RecordForm
             key={editing.id as string}
@@ -336,7 +341,7 @@ export function ResourceTable({
         )}
       </Modal>
 
-      <ActionDialog company={company} dialog={dialog} close={() => setDialog(null)} act={act} />
+      <ActionDialog t={t} company={company} dialog={dialog} close={() => setDialog(null)} act={act} />
     </div>
   );
 }
@@ -347,6 +352,7 @@ function confirmAndRun(message: string, fn: () => void) {
 }
 
 function RowExtras({
+  t,
   company,
   resourceKey,
   row,
@@ -355,6 +361,7 @@ function RowExtras({
   item,
   open,
 }: {
+  t: T;
   company: string;
   resourceKey: string;
   row: Record<string, unknown>;
@@ -367,26 +374,26 @@ function RowExtras({
   const patch = (json: Record<string, unknown>) => act(() => apiFetch(item(row.id), { method: "PATCH", json }));
   switch (resourceKey) {
     case "leads":
-      return perms.create && row.status !== "CONVERTED" ? <button className={btn} onClick={() => open("convert")}>Convert → deal</button> : null;
+      return perms.create && row.status !== "CONVERTED" ? <button className={btn} onClick={() => open("convert")}>{t("t.convert")}</button> : null;
     case "activities":
-      return perms.update && row.status === "OPEN" ? <button className={btn} onClick={() => patch({ status: "DONE" })}>Mark done</button> : null;
+      return perms.update && row.status === "OPEN" ? <button className={btn} onClick={() => patch({ status: "DONE" })}>{t("t.markDone")}</button> : null;
     case "checklist":
-      return perms.update ? <button className={btn} onClick={() => patch({ done: !row.done })}>{row.done ? "Reopen" : "Done"}</button> : null;
+      return perms.update ? <button className={btn} onClick={() => patch({ done: !row.done })}>{row.done ? t("t.reopen") : t("t.done")}</button> : null;
     case "attendees":
-      return perms.update && !row.checkedInAt ? <button className={btn} onClick={() => patch({ checkedInAt: new Date().toISOString() })}>Check in</button> : null;
+      return perms.update && !row.checkedInAt ? <button className={btn} onClick={() => patch({ checkedInAt: new Date().toISOString() })}>{t("t.checkIn")}</button> : null;
     case "pr-campaigns":
     case "pr-pitches":
       return perms.approve ? (
         <>
-          {row.approvalStatus !== "APPROVED" && <button className={btn} onClick={() => act(() => apiFetch(`/api/c/${company}/r/${resourceKey}/${row.id}/approve`, { method: "POST", json: { status: "APPROVED" } }))}>Approve</button>}
-          {row.approvalStatus !== "REJECTED" && <button className={btn} onClick={() => act(() => apiFetch(`/api/c/${company}/r/${resourceKey}/${row.id}/approve`, { method: "POST", json: { status: "REJECTED" } }))}>Reject</button>}
+          {row.approvalStatus !== "APPROVED" && <button className={btn} onClick={() => act(() => apiFetch(`/api/c/${company}/r/${resourceKey}/${row.id}/approve`, { method: "POST", json: { status: "APPROVED" } }))}>{t("t.approve")}</button>}
+          {row.approvalStatus !== "REJECTED" && <button className={btn} onClick={() => act(() => apiFetch(`/api/c/${company}/r/${resourceKey}/${row.id}/approve`, { method: "POST", json: { status: "REJECTED" } }))}>{t("t.reject")}</button>}
         </>
       ) : null;
     case "contracts":
       return perms.isFounder && row.status !== "TERMINATED" ? (
         <>
-          <button className={btn} onClick={() => open("renew")}>Renew</button>
-          <button className="btn-danger !py-0.5 text-xs" onClick={() => open("terminate")}>Terminate</button>
+          <button className={btn} onClick={() => open("renew")}>{t("t.renew")}</button>
+          <button className="btn-danger !py-0.5 text-xs" onClick={() => open("terminate")}>{t("t.terminate")}</button>
         </>
       ) : null;
     default:
@@ -395,11 +402,13 @@ function RowExtras({
 }
 
 function ActionDialog({
+  t,
   company,
   dialog,
   close,
   act,
 }: {
+  t: T;
   company: string;
   dialog: { kind: "terminate" | "renew" | "convert"; row: Record<string, unknown> } | null;
   close: () => void;
@@ -413,7 +422,7 @@ function ActionDialog({
   }, [dialog]);
   if (!dialog) return null;
   const id = dialog.row.id as string;
-  const titles = { terminate: "Terminate contract", renew: "Renew contract", convert: "Convert lead to deal" };
+  const titles = { terminate: t("t.terminateTitle"), renew: t("t.renewTitle"), convert: t("t.convertTitle") };
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!dialog) return;
@@ -428,21 +437,21 @@ function ActionDialog({
         <div className="text-sm text-slate-300" dir="auto">{String(dialog.row.title ?? dialog.row.name ?? "")}</div>
         {dialog.kind === "terminate" && (
           <>
-            <div><label className="label">Reason *</label><textarea className="input" required minLength={3} value={a} onChange={(e) => setA(e.target.value)} /></div>
-            <div><label className="label">Effective date</label><input className="input" type="date" value={b} onChange={(e) => setB(e.target.value)} /></div>
+            <div><label className="label">{t("t.reason")}</label><textarea className="input" required minLength={3} value={a} onChange={(e) => setA(e.target.value)} /></div>
+            <div><label className="label">{t("t.effective")}</label><input className="input" type="date" value={b} onChange={(e) => setB(e.target.value)} /></div>
           </>
         )}
         {dialog.kind === "renew" && (
           <>
-            <div><label className="label">New end date *</label><input className="input" type="date" required value={a} onChange={(e) => setA(e.target.value)} /></div>
-            <div><label className="label">Next renewal reminder</label><input className="input" type="date" value={b} onChange={(e) => setB(e.target.value)} /></div>
+            <div><label className="label">{t("t.newEnd")}</label><input className="input" type="date" required value={a} onChange={(e) => setA(e.target.value)} /></div>
+            <div><label className="label">{t("t.nextRenewal")}</label><input className="input" type="date" value={b} onChange={(e) => setB(e.target.value)} /></div>
           </>
         )}
         {dialog.kind === "convert" && (
-          <div><label className="label">Deal value (EGP)</label><input className="input" type="number" min={0} value={a} onChange={(e) => setA(e.target.value)} /></div>
+          <div><label className="label">{t("t.dealValue")}</label><input className="input" type="number" min={0} value={a} onChange={(e) => setA(e.target.value)} /></div>
         )}
         <div className="flex justify-end gap-2">
-          <button type="button" className="btn-ghost" onClick={close}>Cancel</button>
+          <button type="button" className="btn-ghost" onClick={close}>{t("t.cancel")}</button>
           <button className={dialog.kind === "terminate" ? "btn-danger" : "btn-primary"}>{titles[dialog.kind]}</button>
         </div>
       </form>

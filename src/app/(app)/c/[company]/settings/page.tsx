@@ -1,3 +1,4 @@
+import { getPrefs } from "@/server/prefs";
 import { notFound } from "next/navigation";
 import { db } from "@/server/db";
 import { pageCompanyCtx } from "@/server/http";
@@ -10,6 +11,7 @@ import { PipelineEditor } from "@/components/pipeline-editor";
 import { CustomFieldsEditor } from "@/components/custom-fields-editor";
 
 export default async function SettingsPage({ params }: { params: Promise<{ company: string }> }) {
+  const { t } = await getPrefs();
   const ctx = await pageCompanyCtx((await params).company);
   if (!can({ role: ctx.role }, "settings", "read")) notFound();
   const canEdit = can({ role: ctx.role }, "settings", "update") && (!ctx.paused || ctx.role === "FOUNDER_ADMIN");
@@ -20,7 +22,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ compa
   ]);
   return (
     <>
-      <PageHeader kicker={ctx.company.name} title="Workspace settings" subtitle="Pipelines, stages, custom fields and team members." />
+      <PageHeader kicker={ctx.company.name} title={t("ph.settings.t")} subtitle={t("ph.settings.s")} />
       <div className="space-y-6">
         <PipelineEditor company={ctx.company.slug} pipelines={serialize(pipelines)} canEdit={canEdit} />
         <CustomFieldsEditor company={ctx.company.slug} fields={serialize(fields)} canEdit={canEdit} />

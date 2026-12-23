@@ -63,6 +63,14 @@ All seeded accounts use the password in `SEED_PASSWORD` (default `ControlTower#2
 - Check the email carefully. A domain typo such as `gmil.com` (for `gmail.com`) still works for sign-in, because sign-in doesn't verify the address, but that address can never receive mail. The sign-in form and the admin lists flag likely typos.
 - The seed accepts any password here, but the app's own policy for sign-ups and resets is at least 10 characters with upper- and lower-case letters and a digit. Use a strong password for any shared or deployed environment.
 
+### Language and theme
+
+The top bar on every screen has **AR / EN** and **Dark / Light** switches.
+- **Language:** switches the interface language and sets `lang` and `dir` (`rtl` for Arabic) on `<html>`. Brand names and data people entered are shown as they are.
+- **Theme:** colors come from CSS variables in `tailwind.config.ts`, and the light theme mirrors each color scale so contrast holds in both modes.
+- **Persistence:** both choices are saved in cookies (`cp_lang`, `cp_theme`) and `localStorage`. The server renders the right theme and language on first load, so nothing flashes. If the cookies are cleared, `localStorage` restores them.
+- **Adding text:** put new strings in `src/lib/i18n.ts`. The Arabic dictionary must have every English key, which the type checker enforces.
+
 ### Accounts, allowlist and sign-up
 
 - **Users & access** (each workspace's sidebar, for Company Admins and the Founder):

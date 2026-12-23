@@ -1,3 +1,4 @@
+import { getPrefs } from "@/server/prefs";
 import Link from "next/link";
 import { pageActor } from "@/server/http";
 import { listAllInvites } from "@/server/services/company-access";
@@ -9,14 +10,15 @@ import { Badge, Empty, PageHeader } from "@/components/ui";
 type Row = { id: string; email: string; role: keyof typeof ROLE_LABELS; status: string; createdAt: string; acceptedAt: string | null; expiresAt: string | null; company: { name: string; slug: string; color: string } };
 
 export default async function AllowlistPage() {
+  const { t } = await getPrefs();
   const actor = await pageActor();
   const rows = (await listAllInvites(actor)) as unknown as Row[];
   return (
     <>
       <PageHeader
-        kicker="founder control tower"
-        title="Access list — all companies"
-        subtitle="Every allowlisted email and invite across the six companies. Manage them from each company's Users & access page."
+        kicker={t("ph.kicker.tower")}
+        title={t("ph.allow.t")}
+        subtitle={t("ph.allow.s")}
       />
       {rows.length === 0 ? (
         <Empty>No invites yet.</Empty>

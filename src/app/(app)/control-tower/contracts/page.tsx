@@ -1,3 +1,4 @@
+import { getPrefs } from "@/server/prefs";
 import Link from "next/link";
 import { pageActor } from "@/server/http";
 import { allContracts } from "@/server/services/contracts";
@@ -5,13 +6,14 @@ import { date, money } from "@/lib/format";
 import { PageHeader, StatusBadge } from "@/components/ui";
 
 export default async function AllContractsPage({ searchParams }: { searchParams: Promise<{ status?: string; type?: string }> }) {
+  const { t } = await getPrefs();
   const actor = await pageActor();
   const sp = await searchParams;
   const rows = await allContracts(actor, sp);
   const soon = Date.now() + 30 * 86400000;
   return (
     <>
-      <PageHeader kicker="founder control tower" title="All contracts" subtitle="Employees, partners, vendors and sponsors across every company. Edit, renew or terminate a contract from its company workspace." />
+      <PageHeader kicker={t("ph.kicker.tower")} title={t("ph.tcon.t")} subtitle={t("ph.tcon.s")} />
       <form className="mb-3 flex gap-2">
         <select name="type" defaultValue={sp.type ?? ""} className="input !w-auto" aria-label="Type">
           <option value="">All types</option>

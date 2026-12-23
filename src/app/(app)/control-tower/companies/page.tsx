@@ -1,3 +1,4 @@
+import { getPrefs } from "@/server/prefs";
 import { pageActor } from "@/server/http";
 import { listCompanyProfiles } from "@/server/services/company-profile";
 import { PageHeader } from "@/components/ui";
@@ -5,14 +6,15 @@ import { CompanyProfilesEditor, type ProfileRow } from "@/components/company-pro
 import { Importer } from "@/components/importer";
 
 export default async function CompanyProfilesPage() {
+  const { t } = await getPrefs();
   const actor = await pageActor();
   const rows = (await listCompanyProfiles(actor)) as unknown as ProfileRow[];
   return (
     <>
       <PageHeader
-        kicker="founder control tower"
-        title="Company profiles"
-        subtitle="Founded year, target segment, launch status, scale tier and scope for each company. Every change is audited with a before/after diff."
+        kicker={t("ph.kicker.tower")}
+        title={t("ph.prof.t")}
+        subtitle={t("ph.prof.s")}
         actions={
           <div className="flex gap-2">
             <a className="btn-ghost" href="/api/founder/companies/export?format=xlsx">Export .xlsx</a>

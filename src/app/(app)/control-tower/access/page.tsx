@@ -1,16 +1,18 @@
+import { getPrefs } from "@/server/prefs";
 import { pageActor } from "@/server/http";
 import { accessEvents } from "@/server/services/founder";
 import { dateTime } from "@/lib/format";
 import { Badge, PageHeader } from "@/components/ui";
 
 export default async function AccessPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
+  const { t } = await getPrefs();
   const actor = await pageActor();
   const page = Math.max(1, Number((await searchParams).page ?? 1) || 1);
   const data = await accessEvents(actor, { page });
   const tone = (t: string) => (t === "LOGIN" ? "green" : t === "LOGIN_FAILED" || t === "ACCESS_DENIED" ? "rose" : "slate");
   return (
     <>
-      <PageHeader kicker="founder control tower" title="Logins & access events" subtitle="Successful and failed logins, logouts, session rotations and password changes." />
+      <PageHeader kicker={t("ph.kicker.tower")} title={t("ph.tacc.t")} subtitle={t("ph.tacc.s")} />
       <div className="panel overflow-x-auto">
         <table className="table-base">
           <thead><tr><th>When</th><th>Type</th><th>User</th><th>IP</th><th>Detail</th></tr></thead>

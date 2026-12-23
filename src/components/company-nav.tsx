@@ -21,7 +21,7 @@ export function CompanyNav({ items, compact }: { items: { href: string; label: s
           {i.section && <div className="kicker mb-1 mt-4 px-3 !text-slate-500">{i.section}</div>}
           <Link
             href={i.href}
-            className={`block rounded-md px-3 py-1.5 transition ${isActive(i.href) ? "bg-accent/10 text-accent shadow-[inset_2px_0_0_#38bdf8]" : "text-slate-400 hover:bg-ink-800 hover:text-slate-100"}`}
+            className={`block rounded-md px-3 py-1.5 transition ${isActive(i.href) ? "bg-accent/10 text-accent shadow-[inset_2px_0_0_rgb(var(--c-accent))] rtl:shadow-[inset_-2px_0_0_rgb(var(--c-accent))]" : "text-slate-400 hover:bg-ink-800 hover:text-slate-100"}`}
           >
             {i.label}
           </Link>

@@ -126,12 +126,12 @@ export function AccessAdmin({ company, companyName, isFounder, selfId }: { compa
             <div className="p-4"><Empty>No members yet.</Empty></div>
           ) : (
             <table className="table-base">
-              <thead><tr><th>Person</th><th>Role</th><th>Status</th><th>Last sign-in</th><th className="text-right">Actions</th></tr></thead>
+              <thead><tr><th>Person</th><th>Role</th><th>Status</th><th>Last sign-in</th><th className="text-end">Actions</th></tr></thead>
               <tbody>
                 {data.members.map((m) => (
                   <tr key={m.userId}>
                     <td>
-                      <div className="font-medium text-white">{m.name}{m.userId === selfId && <span className="ml-1 text-xs text-slate-500">(you)</span>}</div>
+                      <div className="font-medium text-white">{m.name}{m.userId === selfId && <span className="ms-1 text-xs text-slate-500">(you)</span>}</div>
                       <div className="text-xs text-slate-400">{m.email}</div>
                       {emailTypoHint(m.email) && <Badge tone="amber">check email: {emailTypoHint(m.email)}?</Badge>}
                       {m.otherCompanies > 0 && <div className="text-[11px] text-slate-500">also in {m.otherCompanies} other compan{m.otherCompanies === 1 ? "y" : "ies"}</div>}
@@ -155,7 +155,7 @@ export function AccessAdmin({ company, companyName, isFounder, selfId }: { compa
                       {m.pausedOperations && <Badge tone="amber">paused</Badge>}
                     </td>
                     <td className="font-mono text-xs">{m.lastLoginAt ? dateTime(m.lastLoginAt) : "never"}</td>
-                    <td className="whitespace-nowrap text-right">
+                    <td className="whitespace-nowrap text-end">
                       {editable(m) && (
                         <div className="flex justify-end gap-1">
                           <button className="btn-ghost !py-0.5 text-xs" onClick={() => run(() => apiFetch(`${base}/members/${m.userId}`, { method: "PATCH", json: { isSuspended: !m.isSuspended } }), m.isSuspended ? "Access enabled" : "Access disabled")}>
@@ -191,7 +191,7 @@ export function AccessAdmin({ company, companyName, isFounder, selfId }: { compa
             <div className="p-4"><Empty>No pending invites. Allow an email above to let someone create their account.</Empty></div>
           ) : (
             <table className="table-base">
-              <thead><tr><th>Email</th><th>Role</th><th>Expires</th><th>Added</th><th className="text-right">Actions</th></tr></thead>
+              <thead><tr><th>Email</th><th>Role</th><th>Expires</th><th>Added</th><th className="text-end">Actions</th></tr></thead>
               <tbody>
                 {pending.map((i) => (
                   <tr key={i.id}>
@@ -203,7 +203,7 @@ export function AccessAdmin({ company, companyName, isFounder, selfId }: { compa
                     <td><Badge tone="sky">{ROLE_LABELS[i.role]}</Badge></td>
                     <td className="font-mono text-xs">{i.expiresAt ? dateTime(i.expiresAt) : "never"}</td>
                     <td className="font-mono text-xs">{dateTime(i.createdAt)}</td>
-                    <td className="text-right">
+                    <td className="text-end">
                       <button className="btn-danger !py-0.5 text-xs" onClick={() => run(() => apiFetch(`${base}/invites/${i.id}`, { method: "DELETE" }), "Invite revoked")}>Revoke</button>
                     </td>
                   </tr>

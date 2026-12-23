@@ -77,8 +77,8 @@ export function AuditViewer({ endpoint, companies }: { endpoint: string; compani
                         <tbody>
                           {Object.entries(r.diff).map(([k, d]) => (
                             <tr key={k}>
-                              <td className="w-48 py-1 pr-3 text-slate-400">{k}</td>
-                              <td className="py-1 pr-3 text-rose-300 line-through decoration-rose-500/50" dir="auto">{fmt(d.from)}</td>
+                              <td className="w-48 py-1 pe-3 text-slate-400">{k}</td>
+                              <td className="py-1 pe-3 text-rose-300 line-through decoration-rose-500/50" dir="auto">{fmt(d.from)}</td>
                               <td className="py-1 text-emerald-300" dir="auto">{fmt(d.to)}</td>
                             </tr>
                           ))}

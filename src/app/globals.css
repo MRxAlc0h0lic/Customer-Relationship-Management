@@ -2,21 +2,48 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
+html.dark {
   color-scheme: dark;
+}
+html.light {
+  color-scheme: light;
 }
 
 body {
   @apply bg-ink-950 text-slate-200 antialiased;
   background-image:
-    radial-gradient(1200px 600px at 10% -10%, rgba(56, 189, 248, 0.07), transparent 60%),
+    radial-gradient(1200px 600px at 10% -10%, rgb(var(--c-accent) / 0.07), transparent 60%),
     radial-gradient(900px 500px at 110% 10%, rgba(99, 102, 241, 0.06), transparent 60%);
   background-attachment: fixed;
+}
+
+/* Arabic: a typeface with proper Arabic shaping first; no letter-spacing on Arabic script. */
+html[lang="ar"] body {
+  font-family: "Segoe UI", Tahoma, "Noto Sans Arabic", system-ui, sans-serif;
+}
+html[lang="ar"] .kicker,
+html[lang="ar"] .label,
+html[lang="ar"] .table-base th {
+  letter-spacing: 0;
+  text-transform: none;
+}
+html[lang="ar"] .kicker,
+html[lang="ar"] .badge {
+  font-family: inherit;
+  font-size: 11px;
+}
+
+/* RTL: Tailwind's space-x-* sets left margins; flip them. */
+[dir="rtl"] [class*="space-x-"] > :not([hidden]) ~ :not([hidden]) {
+  --tw-space-x-reverse: 1;
 }
 
 @layer components {
   .panel {
     @apply rounded-xl border border-ink-600/60 bg-ink-900/80 backdrop-blur;
+  }
+  html.light .panel {
+    @apply bg-ink-900 shadow-sm;
   }
   .input {
     @apply w-full rounded-md border border-ink-600 bg-ink-850 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent/50 disabled:opacity-50;
@@ -28,7 +55,7 @@ body {
     @apply inline-flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-40;
   }
   .btn-primary {
-    @apply btn bg-accent text-ink-950 hover:bg-accent-glow;
+    @apply btn bg-accent text-accent-fg hover:bg-accent-soft;
   }
   .btn-ghost {
     @apply btn border border-ink-600 text-slate-300 hover:border-accent/60 hover:text-white;
@@ -36,11 +63,20 @@ body {
   .btn-danger {
     @apply btn border border-rose-500/40 text-rose-300 hover:bg-rose-500/10;
   }
+  .pill {
+    @apply inline-flex h-8 items-center gap-0.5 rounded-full border border-ink-600 bg-ink-900/70 p-0.5 text-xs;
+  }
+  .pill-opt {
+    @apply rounded-full px-2.5 py-1 font-medium text-slate-400 transition hover:text-white;
+  }
+  .pill-opt[aria-pressed="true"] {
+    @apply bg-accent/15 text-accent;
+  }
   .table-base {
-    @apply w-full text-left text-sm;
+    @apply w-full text-start text-sm;
   }
   .table-base th {
-    @apply border-b border-ink-600 px-3 py-2 text-[11px] font-medium uppercase tracking-wider text-slate-400;
+    @apply border-b border-ink-600 px-3 py-2 text-start text-[11px] font-medium uppercase tracking-wider text-slate-400;
   }
   .table-base td {
     @apply border-b border-ink-700/70 px-3 py-2 align-top;

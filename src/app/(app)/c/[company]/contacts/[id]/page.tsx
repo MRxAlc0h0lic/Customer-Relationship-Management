@@ -1,3 +1,4 @@
+import { getPrefs } from "@/server/prefs";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { pageCompanyCtx } from "@/server/http";
@@ -7,6 +8,7 @@ import { dateTime, money } from "@/lib/format";
 import { Badge, PageHeader, StatusBadge } from "@/components/ui";
 
 export default async function ContactGraphPage({ params }: { params: Promise<{ company: string; id: string }> }) {
+  const { t } = await getPrefs();
   const { company, id } = await params;
   const ctx = await pageCompanyCtx(company);
   let g;
@@ -21,9 +23,9 @@ export default async function ContactGraphPage({ params }: { params: Promise<{ c
   return (
     <>
       <PageHeader
-        kicker="contact graph"
+        kicker={t("ph.graph")}
         title={name}
-        subtitle={<span>{c.fullNameAr && <span dir="rtl" className="mr-2">{c.fullNameAr}</span>}{c.jobTitle} {c.organization && `· ${c.organization}`}</span>}
+        subtitle={<span>{c.fullNameAr && <span dir="rtl" className="me-2">{c.fullNameAr}</span>}{c.jobTitle} {c.organization && `· ${c.organization}`}</span>}
         actions={<Link className="btn-ghost" href={`/c/${company}/contacts`}>← Contacts</Link>}
       />
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
@@ -57,19 +59,19 @@ export default async function ContactGraphPage({ params }: { params: Promise<{ c
         <section className="panel p-5 xl:col-span-2">
           <div className="kicker mb-3">deals &amp; leads across the group</div>
           <table className="table-base">
-            <thead><tr><th>Company</th><th>Title</th><th>Stage / status</th><th className="text-right">Value</th></tr></thead>
+            <thead><tr><th>Company</th><th>Title</th><th>Stage / status</th><th className="text-end">Value</th></tr></thead>
             <tbody>
               {g.deals.map((d) => (
                 <tr key={d.id}>
-                  <td><span className="mr-2 inline-block h-2 w-2 rounded-full" style={{ background: d.company.color }} />{d.company.name}</td>
-                  <td dir="auto">{d.title}{!d.editable && <span className="ml-2 text-[10px] text-slate-500">read-only</span>}</td>
+                  <td><span className="me-2 inline-block h-2 w-2 rounded-full" style={{ background: d.company.color }} />{d.company.name}</td>
+                  <td dir="auto">{d.title}{!d.editable && <span className="ms-2 text-[10px] text-slate-500">read-only</span>}</td>
                   <td>{d.stage} <StatusBadge value={d.status} /></td>
-                  <td className="text-right font-mono">{d.value === null ? <span className="text-slate-600">restricted</span> : money(d.value, d.currency)}</td>
+                  <td className="text-end font-mono">{d.value === null ? <span className="text-slate-600">restricted</span> : money(d.value, d.currency)}</td>
                 </tr>
               ))}
               {g.leads.map((l) => (
                 <tr key={l.id}>
-                  <td><span className="mr-2 inline-block h-2 w-2 rounded-full" style={{ background: l.company.color }} />{l.company.name}</td>
+                  <td><span className="me-2 inline-block h-2 w-2 rounded-full" style={{ background: l.company.color }} />{l.company.name}</td>
                   <td dir="auto">{l.title} <span className="text-[10px] text-slate-500">lead</span></td>
                   <td><StatusBadge value={l.status} /></td>
                   <td />
@@ -80,7 +82,7 @@ export default async function ContactGraphPage({ params }: { params: Promise<{ c
           </table>
 
           <div className="kicker mb-3 mt-8">cross-company timeline</div>
-          <ol className="relative space-y-3 border-l border-ink-600 pl-5">
+          <ol className="relative space-y-3 border-s border-ink-600 ps-5">
             {g.timeline.length === 0 && <li className="text-sm text-slate-500">No activity yet.</li>}
             {g.timeline.map((t) => (
               <li key={t.id} className="text-sm">

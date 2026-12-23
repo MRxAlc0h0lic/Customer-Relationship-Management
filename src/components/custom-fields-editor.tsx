@@ -44,7 +44,7 @@ export function CustomFieldsEditor({ company, fields, canEdit }: { company: stri
               <td>{x.label} {x.required && <Badge tone="amber">required</Badge>}</td>
               <td>{x.type}</td>
               <td className="text-xs text-slate-400">{x.options.join(", ")}</td>
-              <td className="text-right">{canEdit && <button className="btn-danger !py-0.5 text-xs" onClick={() => remove(x.id)}>Delete</button>}</td>
+              <td className="text-end">{canEdit && <button className="btn-danger !py-0.5 text-xs" onClick={() => remove(x.id)}>Delete</button>}</td>
             </tr>
           ))}
         </tbody>

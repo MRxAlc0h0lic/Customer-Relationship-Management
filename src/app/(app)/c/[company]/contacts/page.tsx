@@ -1,3 +1,4 @@
+import { getPrefs } from "@/server/prefs";
 import { db } from "@/server/db";
 import { pageCompanyCtx } from "@/server/http";
 import { tablePerms } from "@/server/perms";
@@ -7,14 +8,15 @@ import { ResourceTable } from "@/components/resource-table";
 import type { CustomFieldLite } from "@/components/record-form";
 
 export default async function ContactsPage({ params }: { params: Promise<{ company: string }> }) {
+  const { t } = await getPrefs();
   const ctx = await pageCompanyCtx((await params).company);
   const cfs = await db.customFieldDef.findMany({ where: { companyId: ctx.company.id, entity: "contacts" }, orderBy: { order: "asc" } });
   return (
     <>
       <PageHeader
         kicker={ctx.company.name}
-        title="Contacts"
-        subtitle="Contacts are shared across the group: adding a person who already exists (same email or phone) links them to this company and reveals their cross-company history."
+        title={t("ph.contacts.t")}
+        subtitle={t("ph.contacts.s")}
       />
       <ResourceTable
         company={ctx.company.slug}

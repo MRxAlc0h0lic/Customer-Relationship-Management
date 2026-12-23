@@ -68,7 +68,7 @@ export function PipelineEditor({ company, pipelines, canEdit }: { company: strin
           {pipelines.map((p) => (
             <div key={p.id} className="rounded-lg border border-ink-600 p-3">
               <div className="flex items-center justify-between">
-                <div className="font-medium text-white">{p.name} {p.isDefault && <span className="ml-1 text-xs text-accent">default</span>}</div>
+                <div className="font-medium text-white">{p.name} {p.isDefault && <span className="ms-1 text-xs text-accent">default</span>}</div>
                 {canEdit && (
                   <div className="flex gap-1">
                     <button className="btn-ghost !py-0.5 text-xs" onClick={() => setEditing(JSON.parse(JSON.stringify(p)))}>Edit</button>

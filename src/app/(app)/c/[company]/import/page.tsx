@@ -1,3 +1,4 @@
+import { getPrefs } from "@/server/prefs";
 import { notFound } from "next/navigation";
 import { pageCompanyCtx } from "@/server/http";
 import { importHistory } from "@/server/services/import-export";
@@ -9,6 +10,7 @@ import { PageHeader, StatusBadge } from "@/components/ui";
 import { Importer } from "@/components/importer";
 
 export default async function ImportPage({ params }: { params: Promise<{ company: string }> }) {
+  const { t } = await getPrefs();
   const ctx = await pageCompanyCtx((await params).company);
   const s = { role: ctx.role, canViewContracts: ctx.canViewContracts };
   const entities = IMPORT_TARGETS.map((key) => {
@@ -22,7 +24,7 @@ export default async function ImportPage({ params }: { params: Promise<{ company
   const history = importable.length ? await importHistory(ctx) : [];
   return (
     <>
-      <PageHeader kicker={ctx.company.name} title="Import & export" subtitle="Upload .xlsx or .csv sheets (Arabic or English headers). Columns are auto-detected, every row is validated, and the commit runs in one database transaction." />
+      <PageHeader kicker={ctx.company.name} title={t("ph.import.t")} subtitle="Upload .xlsx or .csv sheets (Arabic or English headers). Columns are auto-detected, every row is validated, and the commit runs in one database transaction." />
       {importable.length > 0 && <Importer company={ctx.company.slug} entities={importable.map(({ key, label }) => ({ key, label }))} contactFieldCount={CONTACT_FIELDS.length} />}
 
       {exportable.length > 0 && (

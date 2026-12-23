@@ -3,6 +3,8 @@ import { useEffect, useMemo, useState } from "react";
 import { apiFetch } from "@/lib/api-client";
 import { getResource, type FieldDef } from "@/lib/resources";
 import { ErrorNote } from "./ui";
+import { usePrefs } from "./prefs";
+import { fieldLabel, statusLabel } from "@/lib/i18n";
 
 export interface CustomFieldLite {
   key: string;
@@ -75,7 +77,7 @@ export function RecordForm({
   customFields = [],
   initial,
   onSubmit,
-  submitLabel = "Save",
+  submitLabel,
   readOnly = false,
 }: {
   company: string;
@@ -86,6 +88,7 @@ export function RecordForm({
   submitLabel?: string;
   readOnly?: boolean;
 }) {
+  const { lang, t } = usePrefs();
   const editable = useMemo(() => fields.filter((f) => !f.hidden && (!f.readOnly || initial)), [fields, initial]);
   const [values, setValues] = useState<Record<string, string | boolean>>(() =>
     Object.fromEntries(editable.map((f) => [f.name, toInputValue(f, initial ? initial[f.name] : f.default)])),
@@ -124,7 +127,7 @@ export function RecordForm({
       if (customFields.length) data.customFields = Object.fromEntries(Object.entries(cf).map(([k, v]) => [k, v === "" ? null : v]));
       await onSubmit(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed");
+      setError(err instanceof Error ? err.message : t("f.failed"));
     } finally {
       setBusy(false);
     }
@@ -136,7 +139,7 @@ export function RecordForm({
         {editable.map((f) => (
           <div key={f.name} className={f.type === "textarea" ? "sm:col-span-2" : ""}>
             <label className="label" htmlFor={`f-${f.name}`}>
-              {f.label} {f.required && <span className="text-accent">*</span>}
+              {fieldLabel(lang, f.label)} {f.required && <span className="text-accent">*</span>}
             </label>
             <FieldInput
               f={f}
@@ -150,7 +153,7 @@ export function RecordForm({
         {customFields.map((c) => (
           <div key={`cf-${c.key}`}>
             <label className="label" htmlFor={`cf-${c.key}`}>
-              {c.label} <span className="text-violet-300/70">custom</span> {c.required && <span className="text-accent">*</span>}
+              {c.label} <span className="text-violet-300/70">{t("f.custom")}</span> {c.required && <span className="text-accent">*</span>}
             </label>
             {c.type === "BOOLEAN" ? (
               <input id={`cf-${c.key}`} type="checkbox" disabled={readOnly} checked={!!cf[c.key]} onChange={(e) => setCf((p) => ({ ...p, [c.key]: e.target.checked }))} />
@@ -168,7 +171,7 @@ export function RecordForm({
       <ErrorNote error={error} />
       {!readOnly && (
         <div className="flex justify-end">
-          <button className="btn-primary" disabled={busy}>{busy ? "Saving…" : submitLabel}</button>
+          <button className="btn-primary" disabled={busy}>{busy ? t("f.saving") : (submitLabel ?? t("f.save"))}</button>
         </div>
       )}
     </form>
@@ -176,6 +179,7 @@ export function RecordForm({
 }
 
 function FieldInput({ f, value, options, disabled, onChange }: { f: FieldDef; value: string | boolean; options?: Opt[]; disabled: boolean; onChange: (v: string | boolean) => void }) {
+  const { lang, t } = usePrefs();
   const id = `f-${f.name}`;
   switch (f.type) {
     case "textarea":
@@ -186,14 +190,14 @@ function FieldInput({ f, value, options, disabled, onChange }: { f: FieldDef; va
       return (
         <select id={id} className="input" disabled={disabled} value={String(value)} onChange={(e) => onChange(e.target.value)} required={f.required}>
           {!f.required && <option value="">—</option>}
-          {f.options?.map((o) => <option key={o} value={o}>{o.replace(/_/g, " ")}</option>)}
+          {f.options?.map((o) => <option key={o} value={o}>{statusLabel(lang, o)}</option>)}
         </select>
       );
     case "ref":
     case "user":
       return (
         <select id={id} className="input" disabled={disabled || !options} value={String(value)} onChange={(e) => onChange(e.target.value)} required={f.required}>
-          <option value="">{options ? "—" : "Loading…"}</option>
+          <option value="">{options ? "—" : t("t.loading")}</option>
           {options?.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
         </select>
       );

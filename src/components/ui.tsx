@@ -1,5 +1,7 @@
 "use client";
 import { useEffect, type ReactNode } from "react";
+import { statusLabel } from "@/lib/i18n";
+import { usePrefs } from "./prefs";
 
 export function Badge({ children, tone = "slate" }: { children: ReactNode; tone?: "slate" | "sky" | "green" | "amber" | "rose" | "violet" }) {
   const tones: Record<string, string> = {
@@ -10,7 +12,7 @@ export function Badge({ children, tone = "slate" }: { children: ReactNode; tone?
     rose: "border-rose-400/30 bg-rose-400/10 text-rose-300",
     violet: "border-violet-400/30 bg-violet-400/10 text-violet-300",
   };
-  return <span className={`inline-flex items-center whitespace-nowrap rounded border px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wide ${tones[tone]}`}>{children}</span>;
+  return <span className={`badge inline-flex items-center whitespace-nowrap rounded border px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wide ${tones[tone]}`}>{children}</span>;
 }
 
 const STATUS_TONES: Record<string, "slate" | "sky" | "green" | "amber" | "rose" | "violet"> = {
@@ -21,12 +23,14 @@ const STATUS_TONES: Record<string, "slate" | "sky" | "green" | "amber" | "rose" 
 };
 
 export function StatusBadge({ value }: { value: unknown }) {
+  const { lang } = usePrefs();
   if (value === null || value === undefined || value === "") return <span className="text-slate-600">—</span>;
   const v = String(value);
-  return <Badge tone={STATUS_TONES[v] ?? "violet"}>{v.replace(/_/g, " ")}</Badge>;
+  return <Badge tone={STATUS_TONES[v] ?? "violet"}>{statusLabel(lang, v)}</Badge>;
 }
 
 export function Modal({ open, onClose, title, children, wide }: { open: boolean; onClose: () => void; title: string; children: ReactNode; wide?: boolean }) {
+  const { t } = usePrefs();
   useEffect(() => {
     if (!open) return;
     const h = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -39,7 +43,7 @@ export function Modal({ open, onClose, title, children, wide }: { open: boolean;
       <div className={`panel w-full ${wide ? "max-w-4xl" : "max-w-xl"} shadow-glow`} onMouseDown={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={title}>
         <div className="flex items-center justify-between border-b border-ink-600 px-5 py-3">
           <h2 className="text-sm font-semibold text-white">{title}</h2>
-          <button className="text-slate-400 hover:text-white" onClick={onClose} aria-label="Close">✕</button>
+          <button className="text-slate-400 hover:text-white" onClick={onClose} aria-label={t("ui.close")}>✕</button>
         </div>
         <div className="p-5">{children}</div>
       </div>

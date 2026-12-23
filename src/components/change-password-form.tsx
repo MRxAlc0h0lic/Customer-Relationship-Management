@@ -3,9 +3,11 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { apiFetch } from "@/lib/api-client";
 import { ErrorNote } from "./ui";
+import { usePrefs } from "./prefs";
 
 export function ChangePasswordForm() {
   const router = useRouter();
+  const { t } = usePrefs();
   const [v, setV] = useState({ currentPassword: "", newPassword: "", confirm: "" });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -18,7 +20,7 @@ export function ChangePasswordForm() {
       router.replace("/");
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed");
+      setError(err instanceof Error ? err.message : t("f.failed"));
     } finally {
       setBusy(false);
     }
@@ -31,12 +33,12 @@ export function ChangePasswordForm() {
   );
   return (
     <form onSubmit={submit} className="space-y-4">
-      {field("currentPassword", "Current / temporary password", "current-password")}
-      {field("newPassword", "New password", "new-password")}
-      {field("confirm", "Confirm new password", "new-password")}
-      <p className="text-xs text-slate-500">At least 10 characters with upper- and lowercase letters and a digit.</p>
+      {field("currentPassword", t("reset.current"), "current-password")}
+      {field("newPassword", t("reset.new"), "new-password")}
+      {field("confirm", t("reset.confirm"), "new-password")}
+      <p className="text-xs text-slate-500">{t("auth.passwordRule")}</p>
       <ErrorNote error={error} />
-      <button className="btn-primary w-full" disabled={busy}>{busy ? "Saving…" : "Update password"}</button>
+      <button className="btn-primary w-full" disabled={busy}>{busy ? t("f.saving") : t("reset.submit")}</button>
     </form>
   );
 }
