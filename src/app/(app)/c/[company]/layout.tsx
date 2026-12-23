@@ -26,7 +26,10 @@ export default async function CompanyLayout({ children, params }: { children: Re
   if (can(s, "contracts", "read")) admin.push({ href: `${base}/contracts`, label: "Contracts & HR" });
   if (can(s, "crm", "import") || can(s, "crm", "export")) admin.push({ href: `${base}/import`, label: "Import / Export" });
   if (can(s, "settings", "read")) admin.push({ href: `${base}/settings`, label: "Settings" });
-  if (ctx.role === "FOUNDER_ADMIN" || ctx.role === "COMPANY_ADMIN") admin.push({ href: `${base}/audit`, label: "Audit log" });
+  if (ctx.role === "FOUNDER_ADMIN" || ctx.role === "COMPANY_ADMIN") {
+    admin.push({ href: `${base}/access`, label: "Users & access" });
+    admin.push({ href: `${base}/audit`, label: "Audit log" });
+  }
   if (admin.length) admin[0].section = "Administration";
 
   return (

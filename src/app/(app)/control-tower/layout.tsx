@@ -9,6 +9,7 @@ export default async function TowerLayout({ children }: { children: React.ReactN
     { href: "/control-tower", label: "Overview", section: "Founder" },
     { href: "/control-tower/companies", label: "Company profiles" },
     { href: "/control-tower/users", label: "Users & permissions" },
+    { href: "/control-tower/allowlist", label: "Access list (all)" },
     { href: "/control-tower/contracts", label: "All contracts" },
     { href: "/control-tower/frozen", label: "Frozen workflows" },
     { href: "/control-tower/audit", label: "Audit trail", section: "Monitoring" },

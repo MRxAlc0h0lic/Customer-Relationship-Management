@@ -1,11 +1,19 @@
+import { existsSync } from "node:fs";
 import { PrismaClient } from "@prisma/client";
+
+// Load .env (SEED_PASSWORD, SEED_ADMIN_*) without overriding variables already set by the shell or host.
+if (existsSync(".env")) process.loadEnvFile(".env");
 import { seed } from "./seed-data";
 
 const db = new PrismaClient();
 
 const bulk = Number(process.env.SEED_PLAN_B_ROWS ?? 0);
 
-seed(db, { log: true, planBBulkRows: Number.isFinite(bulk) ? bulk : 0 })
+const admin = process.env.SEED_ADMIN_EMAIL && process.env.SEED_ADMIN_PASSWORD
+  ? { email: process.env.SEED_ADMIN_EMAIL, password: process.env.SEED_ADMIN_PASSWORD, name: process.env.SEED_ADMIN_NAME }
+  : null;
+
+seed(db, { log: true, planBBulkRows: Number.isFinite(bulk) ? bulk : 0, admin })
   .then((r) => {
     console.log("\nSeed complete (idempotent — safe to re-run).");
     console.log(`Founder login: ${r.founderEmail}`);

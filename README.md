@@ -11,7 +11,7 @@ One platform for the group's six companies, with strict server-side RBAC and ten
 | **HIS Habib Institution Solutions** | إتش آي إس — حبيب لحلول المؤسسات | B2B + B2C · `PRE_LAUNCH` | Consulting academy & courses on integrated identity / integrated administrative identity (الهوية المتكاملة / الهوية الإدارية المتكاملة): institutional consulting and course pipelines, course runs, accounts, invoices |
 | **Vibes** | فايبز | B2B | Client accounts, campaigns with ROI, KPI targets vs actuals, monthly retainers, invoices |
 
-After sign-in, the **company launcher** asks *"Which company workspace do you want to enter?"*. It shows all six companies as separate windows, with founded year, target segment, launch status and scale tier. You can enter the workspaces you belong to; the others are shown locked. The Founder also gets a switch to the **Founder Control Tower**.
+`/` is a **public company launcher**: *"Which company workspace do you want to enter?"*. It shows the six companies as separate windows with their public profile (name, segment, founded year, pre-launch status) and no tenant data. Clicking a card opens that company's sign-in (`/login?company=<slug>`) with the company preselected, and after sign-in you land in its workspace. Once signed in, the launcher shows live figures for your workspaces and locks the rest. A Founder or super admin can switch between all six companies without signing in again, and also gets a switch to the **Founder Control Tower**.
 
 Every company also gets: shared **contacts** (cross-company graph), **pipelines/deals** (Kanban + table), **leads** (with convert-to-deal), **tasks / notes / follow-ups / visits / check-ins**, the full **PR module** (campaigns with approval, media contacts, pitches with approval, coverage tracking, press kits & links), **contracts**, **Excel/CSV import & export**, and an **audit log**.
 
@@ -58,6 +58,20 @@ All seeded accounts use the password in `SEED_PASSWORD` (default `ControlTower#2
 | Member with paused operations | `paused.sales@group.example` (Lead Events) |
 
 `admin.plan-b@group.example` has been granted read access to Plan B contracts, to demonstrate the per-membership contract permission.
+
+**Super admin from the environment.** Set `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` and optionally `SEED_ADMIN_NAME` in your local `.env` (or your host's secret settings), then run `npm run db:seed`. This creates a `FOUNDER_ADMIN` account with access to every company. The password is only read by the seed and stored as a bcrypt hash; it is never committed or sent to the browser. The account is created once, so changing the variables later does not modify an existing account; use **Change password** in the app instead.
+- Check the email carefully. A domain typo such as `gmil.com` (for `gmail.com`) still works for sign-in, because sign-in doesn't verify the address, but that address can never receive mail. The sign-in form and the admin lists flag likely typos.
+- The seed accepts any password here, but the app's own policy for sign-ups and resets is at least 10 characters with upper- and lower-case letters and a digit. Use a strong password for any shared or deployed environment.
+
+### Accounts, allowlist and sign-up
+
+- **Users & access** (each workspace's sidebar, for Company Admins and the Founder):
+  - Allow an email with a role, an optional note and an optional expiry. An existing account gets the membership immediately; a new email becomes a pending invite.
+  - Enable or disable members, change roles, set or generate passwords (the member must change it at next sign-in, and their sessions end), revoke access or pending invites.
+- **Self-service sign-up** (`/signup?company=<slug>`) only works for emails with a pending, unexpired invite. It creates the account with the approved role or roles and signs the person in. Any other email is refused.
+- **Guardrails:** Company Admins cannot change their own access or another Company Admin's, cannot promote anyone to Company Admin, and cannot pause operations. They can only reset passwords for accounts that belong to their company alone, so they can never take over an account that also opens another company. The Founder can do all of this.
+- **Control Tower → Access list (all)** shows every invite across the six companies.
+- **Audit:** invites, grants, revocations, role and status changes, password resets, sign-ups, sign-ups refused, logins, failed logins and logouts are all written to `audit_logs` (logins also stay in the access log).
 
 ## Verification
 

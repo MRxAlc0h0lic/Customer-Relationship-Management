@@ -7,7 +7,7 @@ import { toResponse } from "@/server/errors";
 export async function POST(req: NextRequest) {
   try {
     const res = await login(await readJson(req), { ip: clientIp(req.headers), userAgent: req.headers.get("user-agent") });
-    const out = NextResponse.json({ ok: true, mustResetPassword: res.mustResetPassword });
+    const out = NextResponse.json({ ok: true, mustResetPassword: res.mustResetPassword, access: res.access });
     out.cookies.set(SESSION_COOKIE, res.token, sessionCookieOptions(res.expiresAt));
     return out;
   } catch (e) {

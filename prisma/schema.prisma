@@ -238,6 +238,14 @@ enum AccessEventType {
   SESSION_ROTATED
   PASSWORD_CHANGED
   ACCESS_DENIED
+  SIGNUP
+}
+
+/// Allowlist entry: an email a company admin (or the Founder) has approved to create an account.
+enum InviteStatus {
+  PENDING
+  ACCEPTED
+  REVOKED
 }
 
 // ───────────────────────── Identity & tenancy ─────────────────────────
@@ -268,6 +276,7 @@ model Company {
   updatedAt         DateTime    @updatedAt
 
   memberships       UserCompanyMembership[]
+  accessInvites     AccessInvite[]
   companyContacts   CompanyContact[]
   pipelines         Pipeline[]
   leads             Lead[]
@@ -344,6 +353,30 @@ model UserCompanyMembership {
 
   @@unique([userId, companyId])
   @@index([companyId])
+}
+
+/// Email allowlist / invite. Self-service sign-up is only possible for a PENDING, unexpired entry;
+/// accepting it creates the account and the membership with the approved role.
+model AccessInvite {
+  id             String       @id @default(cuid())
+  companyId      String
+  email          String
+  role           Role
+  status         InviteStatus @default(PENDING)
+  note           String?
+  invitedById    String?
+  expiresAt      DateTime?
+  acceptedAt     DateTime?
+  acceptedUserId String?
+  revokedAt      DateTime?
+  revokedById    String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  company        Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, email])
+  @@index([email, status])
 }
 
 model Session {

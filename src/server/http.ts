@@ -22,7 +22,7 @@ export function sessionCookieOptions(expires: Date) {
 }
 
 /** Reject cross-site state-changing requests (defence in depth on top of SameSite=Lax). */
-function assertSameOrigin(req: NextRequest) {
+export function assertSameOrigin(req: NextRequest) {
   if (["GET", "HEAD", "OPTIONS"].includes(req.method)) return;
   const origin = req.headers.get("origin");
   if (!origin) return; // non-browser clients
@@ -95,6 +95,24 @@ export async function readJson(req: NextRequest): Promise<unknown> {
 }
 
 // ───────────── Server components ─────────────
+
+/** For public pages (the company launcher): the signed-in actor, or null. Never redirects. */
+export async function optionalActor(): Promise<Actor | null> {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  const session = await resolveSession(token);
+  if (!session || session.user.mustResetPassword) return null;
+  const h = await headers();
+  return {
+    id: session.user.id,
+    email: session.user.email,
+    name: session.user.name,
+    isFounder: session.user.systemRole === "FOUNDER_ADMIN",
+    mustResetPassword: session.user.mustResetPassword,
+    memberships: session.user.memberships,
+    sessionId: session.id,
+    ip: clientIp(h),
+  };
+}
 
 /** For pages: resolves the actor or redirects to /login. Suspension is checked by resolveSession. */
 export async function pageActor(opts: { allowPendingReset?: boolean } = {}): Promise<Actor> {

@@ -6,7 +6,7 @@ export function UserMenu({ name, email, isFounder }: { name: string; email: stri
   const [open, setOpen] = useState(false);
   async function logout() {
     await fetch("/api/auth/logout", { method: "POST" });
-    window.location.href = "/login";
+    window.location.href = "/";
   }
   return (
     <div className="relative">

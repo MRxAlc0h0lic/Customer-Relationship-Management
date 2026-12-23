@@ -4,6 +4,7 @@ import { useState } from "react";
 import { apiFetch } from "@/lib/api-client";
 import { ROLES, ROLE_LABELS, type Role } from "@/lib/rbac";
 import { ago } from "@/lib/format";
+import { emailTypoHint } from "@/lib/email-hints";
 import { Badge, ErrorNote, Modal } from "./ui";
 
 interface Membership { companyId: string; role: Role; isSuspended: boolean; pausedOperations: boolean; canViewContracts: boolean; company: { name: string } }
@@ -62,6 +63,7 @@ export function UsersAdmin({ users, companies, selfId }: { users: User[]; compan
                 <td>
                   <div className="font-medium text-white">{u.name} {u.systemRole === "FOUNDER_ADMIN" && <Badge tone="amber">founder</Badge>}</div>
                   <div className="text-xs text-slate-400">{u.email}</div>
+                  {emailTypoHint(u.email) && <Badge tone="amber">possible typo — {emailTypoHint(u.email)}?</Badge>}
                 </td>
                 <td>
                   <div className="flex flex-wrap gap-1">

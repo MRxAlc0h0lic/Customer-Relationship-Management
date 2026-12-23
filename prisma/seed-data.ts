@@ -57,7 +57,13 @@ export interface SeedResult {
   users: Record<string, string>; // email -> id
 }
 
-export async function seed(db: PrismaClient, opts: { password?: string; log?: boolean; planBBulkRows?: number } = {}): Promise<SeedResult> {
+export interface SeedAdmin {
+  email: string;
+  password: string;
+  name?: string;
+}
+
+export async function seed(db: PrismaClient, opts: { password?: string; log?: boolean; planBBulkRows?: number; admin?: SeedAdmin | null } = {}): Promise<SeedResult> {
   const password = opts.password ?? process.env.SEED_PASSWORD ?? "ControlTower#2026";
   const hash = await bcrypt.hash(password, 10);
   const log = (m: string) => opts.log && console.log(m);
@@ -86,6 +92,19 @@ export async function seed(db: PrismaClient, opts: { password?: string; log?: bo
   };
   const founderEmail = "dr@group.example";
   await mkUser(founderEmail, "Dr. Ahmed Mansour", "د. أحمد منصور", { systemRole: "FOUNDER_ADMIN" });
+
+  // Super admin from SEED_ADMIN_EMAIL / SEED_ADMIN_PASSWORD (.env, never committed). Same powers as
+  // the Founder: every company, no re-login when switching. Created once; later changes are kept.
+  if (opts.admin?.email && opts.admin.password) {
+    const email = opts.admin.email.trim().toLowerCase();
+    const u = await db.user.upsert({
+      where: { email },
+      create: { email, name: opts.admin.name?.trim() || "Super Admin", passwordHash: await bcrypt.hash(opts.admin.password, 12), systemRole: "FOUNDER_ADMIN" },
+      update: {},
+    });
+    users[email] = u.id;
+    log(`super admin ${email} ✓`);
+  }
 
   const staffId: Record<CompanyKind, Record<Role, string>> = {} as never;
   for (const c of COMPANIES) {
