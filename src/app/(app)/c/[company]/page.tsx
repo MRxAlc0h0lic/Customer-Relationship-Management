@@ -1,16 +1,18 @@
-import Link from "next/link";
 import { pageCompanyCtx } from "@/server/http";
 import { getPrefs } from "@/server/prefs";
-import { taglineFor } from "@/lib/i18n";
+import { fieldLabel, taglineFor } from "@/lib/i18n";
 import { companyDashboard } from "@/server/services/dashboard";
-import { compact, dateTime, money } from "@/lib/format";
+import { compact, money } from "@/lib/format";
 import { PageHeader, Stat, StatusBadge } from "@/components/ui";
+import { TasksBoard } from "@/components/tasks-board";
+import { tablePerms } from "@/server/perms";
 
 export default async function CompanyDashboard({ params }: { params: Promise<{ company: string }> }) {
   const { company } = await params;
   const ctx = await pageCompanyCtx(company);
   const d = await companyDashboard(ctx);
   const { lang, t } = await getPrefs();
+  const taskPerms = tablePerms(ctx, "activity");
   const maxStage = Math.max(1, ...d.byStage.map((s) => s.value));
   return (
     <>
@@ -25,7 +27,7 @@ export default async function CompanyDashboard({ params }: { params: Promise<{ c
       {Object.keys(d.specific).length > 0 && (
         <div className="mt-3 grid grid-cols-2 gap-3 xl:grid-cols-4">
           {Object.entries(d.specific).map(([k, v]) => (
-            <Stat key={k} label={k} value={typeof v === "number" && v > 9999 ? compact(v) : v} accent={ctx.company.color} />
+            <Stat key={k} label={fieldLabel(lang, k)} value={typeof v === "number" && v > 9999 ? compact(v) : v} accent={ctx.company.color} />
           ))}
         </div>
       )}
@@ -55,19 +57,16 @@ export default async function CompanyDashboard({ params }: { params: Promise<{ c
           </div>
         </section>
         <section className="panel p-5">
-          <div className="mb-3 flex items-center justify-between">
-            <div className="kicker">{t("dash.upcoming")}</div>
-            <Link href={`/c/${ctx.company.slug}/activities`} className="text-xs text-accent hover:underline">{t("dash.all")} {lang === "ar" ? "←" : "→"}</Link>
-          </div>
-          <ul className="space-y-2 text-sm">
-            {d.upcoming.length === 0 && <li className="text-slate-500">{t("dash.nothing")}</li>}
-            {d.upcoming.map((a) => (
-              <li key={a.id} className="flex items-start justify-between gap-2 border-b border-ink-700/60 pb-2">
-                <span dir="auto" className="text-slate-200">{a.subject}</span>
-                <span className={`whitespace-nowrap font-mono text-[11px] ${a.dueAt && new Date(a.dueAt) < new Date() ? "text-rose-300" : "text-slate-400"}`}>{dateTime(a.dueAt)}</span>
-              </li>
-            ))}
-          </ul>
+          <div className="kicker mb-3">{t("dash.upcoming")}</div>
+          <TasksBoard
+            mode="company"
+            company={ctx.company.slug}
+            selfId={ctx.actor.id}
+            canCreate={taskPerms.create}
+            canUpdate={taskPerms.update}
+            canViewContracts={ctx.canViewContracts}
+            compact
+          />
         </section>
       </div>
     </>

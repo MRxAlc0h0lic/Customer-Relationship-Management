@@ -27,6 +27,9 @@ export default async function ContactsPage({ params }: { params: Promise<{ compa
         singular="Contact"
         perms={tablePerms(ctx, "crm")}
         scaleTier={ctx.company.scaleTier}
+        selfId={ctx.actor.id}
+        canViewContracts={ctx.canViewContracts}
+        taskPerms={(({ create, update }) => ({ create, update }))(tablePerms(ctx, "activity"))}
       />
     </>
   );

@@ -83,7 +83,7 @@ export function UsersAdmin({ users, companies, selfId }: { users: User[]; compan
                   {u.mustResetPassword && <Badge tone="amber">reset pending</Badge>}
                   {u.isSuspended && u.suspendedReason && <div className="mt-1 text-[11px] text-slate-500">{u.suspendedReason}</div>}
                 </td>
-                <td className="font-mono text-xs">{ago(u.lastSeenAt)}</td>
+                <td className="font-mono text-xs" suppressHydrationWarning>{ago(u.lastSeenAt)}</td>
                 <td className="whitespace-nowrap text-end">
                   {u.systemRole !== "FOUNDER_ADMIN" && (
                     <div className="flex justify-end gap-1">

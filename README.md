@@ -1,4 +1,4 @@
-# Control Tower — Multi-Company CRM, Contracts, PR & Operations Platform
+# Control Tower CRM — Multi-Company CRM, Contracts, PR & Operations Platform
 
 One platform for the group's six companies, with strict server-side RBAC and tenant isolation:
 
@@ -51,7 +51,7 @@ All seeded accounts use the password in `SEED_PASSWORD` (default `ControlTower#2
 
 | Who | Login |
 |---|---|
-| Founder (Dr.) — `FOUNDER_ADMIN` | `dr@group.example` |
+| Demo founder — `FOUNDER_ADMIN` (only when `SEED_DEMO_FOUNDER` is not `"false"`; the test suite always seeds it) | `dr@group.example` |
 | Per company, per role | `<role>.<company-slug>@group.example` — roles `admin`, `leader`, `sales`, `organizer`, `viewer`; slugs `plan-b`, `lead-organization`, `pixel-studio`, `lead-events`, `his`, `vibes` (e.g. `sales.vibes@group.example`) |
 | Multi-company user | `sara.multi@group.example` — Vibes admin, Pixel Studio sales, Plan B viewer |
 | Suspended account (cannot log in) | `suspended.user@group.example` |
@@ -60,14 +60,37 @@ All seeded accounts use the password in `SEED_PASSWORD` (default `ControlTower#2
 `admin.plan-b@group.example` has been granted read access to Plan B contracts, to demonstrate the per-membership contract permission.
 
 **Super admin from the environment.** Set `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` and optionally `SEED_ADMIN_NAME` in your local `.env` (or your host's secret settings), then run `npm run db:seed`. This creates a `FOUNDER_ADMIN` account with access to every company. The password is only read by the seed and stored as a bcrypt hash; it is never committed or sent to the browser. The account is created once, so changing the variables later does not modify an existing account; use **Change password** in the app instead.
+
+**Co-founder (second founder-level account).** Set `SEED_COFOUNDER_EMAIL`, `SEED_COFOUNDER_PASSWORD`, `SEED_COFOUNDER_NAME` and `SEED_COFOUNDER_NAME_AR` in `.env` (see `.env.example`) and run `npm run db:seed`. The account gets the same `FOUNDER_ADMIN` role: every company, the Founder Control Tower, and contracts. Its creation is written to `audit_logs` as a system action `seed_founder`. Like the super admin, it is created once and its password exists only as a bcrypt hash in the database.
+- **Rotate a short initial password before production.** The seed warns when the password is under the app's 10-character policy.
+- Set `SEED_COFOUNDER_ROTATE="true"` to require a new password at first sign-in. This is always applied on a production host (`NODE_ENV=production` or Vercel) when the password is weak.
 - Check the email carefully. A domain typo such as `gmil.com` (for `gmail.com`) still works for sign-in, because sign-in doesn't verify the address, but that address can never receive mail. The sign-in form and the admin lists flag likely typos.
 - The seed accepts any password here, but the app's own policy for sign-ups and resets is at least 10 characters with upper- and lower-case letters and a digit. Use a strong password for any shared or deployed environment.
 
+### Tasks
+
+- **Workspace tasks** (`/c/<company>/tasks`): tabs for Overdue, Today, Upcoming and Completed, each with a count. "Today" follows the viewer's own time zone.
+  - Filter by assignee (everyone, me, unassigned, a teammate), by priority, or with search.
+  - Tick a task to complete or reopen it, change the due date in place, or quick-add a task due today.
+  - Each task shows links to its lead, deal, contact, contract and event.
+- **My tasks** (`/tasks`): your tasks across every company you can open. The bell in the top bar shows how many are overdue or due today.
+- **Priority:** `LOW`, `MEDIUM` (the default), `HIGH` or `URGENT`.
+- **Contract links:** only people who can read contracts in that company can link a task to a contract. Everyone else sees the link as 🔒, never the contract's title.
+- These came in the additive migration `task_priority_contract_link`: two nullable columns plus indexes.
+
+### Lists and record drawer
+
+- **Quick filters:** lists of leads, contacts, accounts, deals and other modules have chips for "My records" and each status.
+- **Saved views:** a view saves the current filters and search in this browser.
+- **Density:** switch between comfortable and compact rows.
+- **Record drawer:** click a record's first column to open a side panel. It shows required fields, linked records, other details, and the record's tasks with quick-add.
+- **Deep links:** `?open=<id>` opens a record's drawer and `?new=1` opens the create form. The top bar's "+" quick-create menu uses these links.
+
 ### Language and theme
 
-The top bar on every screen has **AR / EN** and **Dark / Light** switches.
+The top bar on every screen has **AR / EN** and **Dark / Light** switches. Each is one button: a single click flips to the other option.
 - **Language:** switches the interface language and sets `lang` and `dir` (`rtl` for Arabic) on `<html>`. Brand names and data people entered are shown as they are.
-- **Theme:** colors come from CSS variables in `tailwind.config.ts`, and the light theme mirrors each color scale so contrast holds in both modes.
+- **Theme:** colors come from CSS variables in `tailwind.config.ts`. Dark mode uses graphite surfaces (`#131314` / `#1e1f20` / `#282a2c`), neutral grey text and borders, and a soft blue accent. The light theme mirrors each color scale so contrast holds in both modes. Transitions are paused during a switch, so every surface changes in the same frame.
 - **Persistence:** both choices are saved in cookies (`cp_lang`, `cp_theme`) and `localStorage`. The server renders the right theme and language on first load, so nothing flashes. If the cookies are cleared, `localStorage` restores them.
 - **Adding text:** put new strings in `src/lib/i18n.ts`. The Arabic dictionary must have every English key, which the type checker enforces.
 
@@ -80,6 +103,36 @@ The top bar on every screen has **AR / EN** and **Dark / Light** switches.
 - **Guardrails:** Company Admins cannot change their own access or another Company Admin's, cannot promote anyone to Company Admin, and cannot pause operations. They can only reset passwords for accounts that belong to their company alone, so they can never take over an account that also opens another company. The Founder can do all of this.
 - **Control Tower → Access list (all)** shows every invite across the six companies.
 - **Audit:** invites, grants, revocations, role and status changes, password resets, sign-ups, sign-ups refused, logins, failed logins and logouts are all written to `audit_logs` (logins also stay in the access log).
+
+## Free preview deployment (Vercel Hobby + Neon or Supabase)
+
+The app is a standard Next.js 15 server app with Prisma on PostgreSQL. It needs no local files or background workers. Login throttling, sessions and audit logs live in the database, so it runs on serverless hosts as-is.
+
+1. **Database.** Create a free Postgres database:
+   - Neon: copy both the *pooled* and the *direct* connection strings.
+   - Supabase: copy the *Transaction pooler* (port 6543) and *Direct/Session* (port 5432) strings.
+   - The schema uses the `pg_trgm` extension; both providers support it, and the first migration enables it.
+2. **Schema and data.** Run these once from your machine against the **direct** URL:
+   ```bash
+   DATABASE_URL="<direct url>" npx prisma migrate deploy
+   DATABASE_URL="<direct url>" SEED_PASSWORD="<strong value>" SEED_ADMIN_EMAIL=… SEED_ADMIN_PASSWORD=… npm run db:seed
+   ```
+   - The seed also loads the demo staff and records.
+   - Use a strong `SEED_PASSWORD`: demo accounts such as `admin.plan-b@group.example` use it.
+3. **Vercel project.** Import the GitHub repo. The framework preset is Next.js and the build command is `npm run build` (it runs `prisma generate`). Set these environment variables:
+   - `DATABASE_URL`: the **pooled** URL with `?pgbouncer=true&connection_limit=1` appended (Supabase transaction pooler), or Neon's `-pooler` host with `sslmode=require`.
+   - `NEXT_PUBLIC_APP_TIME_ZONE` (optional, default `Africa/Cairo`): Vercel servers run on UTC, so timestamps are always printed in this zone.
+   - `INSECURE_COOKIES`: leave unset. Vercel serves HTTPS, so session cookies stay `Secure`.
+   - No seed variables are needed on Vercel; seeding happens from your machine in step 2.
+4. **Later schema changes.** Run `prisma migrate deploy` against the direct URL before or after each deploy that adds a migration.
+5. **Preview link.** Every push gives a `*.vercel.app` URL.
+   - Vercel Deployment Protection, on by default for previews, limits who can open it.
+   - The app's own sign-in, allowlist and invites still apply.
+   - Before sharing, rotate seeded passwords, or delete demo users you don't need.
+
+Checks before the first deploy:
+- `npm run typecheck` and `npm run build` pass locally.
+- `prisma migrate status` against the target database shows no pending migrations.
 
 ## Verification
 

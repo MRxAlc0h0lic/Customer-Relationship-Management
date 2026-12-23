@@ -1,6 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { RecordDrawer } from "./record-drawer";
 import { apiFetch } from "@/lib/api-client";
 import type { FieldDef } from "@/lib/resources";
 import { date, dateTime, money } from "@/lib/format";
@@ -46,6 +48,9 @@ export function ResourceTable({
   initialFilters = {},
   hideTitle,
   scaleTier = "STANDARD",
+  selfId = "",
+  canViewContracts = false,
+  taskPerms = { create: false, update: false },
 }: {
   company: string;
   resourceKey: string;
@@ -59,6 +64,9 @@ export function ResourceTable({
   hideTitle?: boolean;
   /** LARGE_DB: keyset-paginated infinite scroll with a virtualized body instead of numbered pages. */
   scaleTier?: string;
+  selfId?: string;
+  canViewContracts?: boolean;
+  taskPerms?: { create: boolean; update: boolean };
 }) {
   const large = scaleTier === "LARGE_DB";
   const { lang, t } = usePrefs();
@@ -79,6 +87,52 @@ export function ResourceTable({
   const [dialog, setDialog] = useState<{ kind: "terminate" | "renew" | "convert"; row: Record<string, unknown> } | null>(null);
 
   const columns = useMemo(() => fields.filter((f) => f.list), [fields]);
+  const params = useSearchParams();
+  const [drawer, setDrawer] = useState<{ row: Record<string, unknown>; labels: Record<string, Record<string, string>> } | null>(null);
+  const [dense, setDense] = useState(false);
+  const viewsKey = `cp_views:${company}:${resourceKey}`;
+  const [views, setViews] = useState<{ name: string; filters: Record<string, string>; q: string }[]>([]);
+  const [naming, setNaming] = useState<string | null>(null);
+  const ownerField = useMemo(() => fields.find((f) => f.type === "user" && ["ownerId", "assigneeId", "accountManagerId", "leadOwnerId"].includes(f.name)) ?? fields.find((f) => f.type === "user"), [fields]);
+
+  useEffect(() => {
+    try {
+      setDense(localStorage.getItem("cp_density") === "compact");
+      setViews(JSON.parse(localStorage.getItem(viewsKey) ?? "[]"));
+    } catch {
+      /* ignore unreadable storage */
+    }
+  }, [viewsKey]);
+  const saveViews = (v: typeof views) => {
+    setViews(v);
+    try {
+      localStorage.setItem(viewsKey, JSON.stringify(v));
+    } catch {
+      /* storage full or disabled */
+    }
+  };
+  const toggleDense = () => {
+    setDense((d) => {
+      try {
+        localStorage.setItem("cp_density", d ? "comfortable" : "compact");
+      } catch {
+        /* ignore */
+      }
+      return !d;
+    });
+  };
+
+  // Deep links: ?open=<id> opens the record drawer, ?new=1 opens the create form (top-bar quick-create).
+  useEffect(() => {
+    const id = params.get("open");
+    if (id && resourceKey !== "contacts") {
+      apiFetch<{ row: Record<string, unknown>; labels: Record<string, Record<string, string>> }>(`${endpoint}/${id}`)
+        .then((r) => setDrawer(r))
+        .catch(() => undefined);
+    }
+    if (params.get("new") === "1" && perms.create) setCreating(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params, endpoint, resourceKey]);
   const filterField = useMemo(() => fields.find((f) => f.type === "select" && f.list && !f.readOnly) ?? fields.find((f) => f.type === "select" && f.list), [fields]);
 
   const query = useCallback(() => {
@@ -198,12 +252,68 @@ export function ResourceTable({
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <input className="input max-w-xs" placeholder={t("t.search")} value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} aria-label={t("t.searchAria")} />
-        {filterField && (
+        {filterField && (filterField.options?.length ?? 0) > 7 && (
           <select className="input max-w-[180px]" value={filters[filterField.name] ?? ""} onChange={(e) => { setFilters((p) => ({ ...p, [filterField.name]: e.target.value })); setPage(1); }} aria-label={fieldLabel(lang, filterField.label)}>
             <option value="">{t("t.all", { field: fieldLabel(lang, filterField.label) })}</option>
             {filterField.options?.map((o) => <option key={o} value={o}>{statusLabel(lang, o)}</option>)}
           </select>
         )}
+        <div className="ms-auto flex items-center gap-1">
+          <div className="seg" role="group" aria-label={t("list.density")}>
+            <button className="seg-opt" aria-pressed={!dense} onClick={() => dense && toggleDense()} title={t("list.comfortable")}>☰</button>
+            <button className="seg-opt" aria-pressed={dense} onClick={() => !dense && toggleDense()} title={t("list.compact")}>≡</button>
+          </div>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-1.5">
+        {ownerField && selfId && (
+          <button
+            className="chip"
+            aria-pressed={filters[ownerField.name] === selfId}
+            onClick={() => { setFilters((p) => ({ ...p, [ownerField.name]: p[ownerField.name] === selfId ? "" : selfId })); setPage(1); }}
+          >
+            {t("list.mine")}
+          </button>
+        )}
+        {filterField && (filterField.options?.length ?? 0) <= 7 && (
+          <>
+            <button className="chip" aria-pressed={!filters[filterField.name]} onClick={() => { setFilters((p) => ({ ...p, [filterField.name]: "" })); setPage(1); }}>
+              {t("t.all", { field: fieldLabel(lang, filterField.label) })}
+            </button>
+            {filterField.options?.map((o) => (
+              <button key={o} className="chip" aria-pressed={filters[filterField.name] === o} onClick={() => { setFilters((p) => ({ ...p, [filterField.name]: o })); setPage(1); }}>
+                {statusLabel(lang, o)}
+              </button>
+            ))}
+          </>
+        )}
+        {views.map((v) => (
+          <span key={v.name} className="chip !pe-1" data-view>
+            <button onClick={() => { setFilters(v.filters); setQ(v.q); setPage(1); }} title={t("list.applyView")}>★ {v.name}</button>
+            <button className="ms-1 rounded px-1 text-slate-500 hover:text-rose-300" onClick={() => saveViews(views.filter((x) => x.name !== v.name))} aria-label={t("list.removeView", { name: v.name })}>×</button>
+          </span>
+        ))}
+        {naming === null ? (
+          <button className="chip !border-dashed" onClick={() => setNaming("")}>+ {t("list.saveView")}</button>
+        ) : (
+          <form
+            className="flex items-center gap-1"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const name = naming.trim();
+              if (name) saveViews([...views.filter((x) => x.name !== name), { name, filters, q }]);
+              setNaming(null);
+            }}
+          >
+            <input className="input !h-7 !w-40 !py-0 text-xs" autoFocus placeholder={t("list.viewName")} value={naming} onChange={(e) => setNaming(e.target.value)} />
+            <button className="btn-ghost !py-0.5 text-xs">{t("f.save")}</button>
+            <button type="button" className="text-xs text-slate-500" onClick={() => setNaming(null)}>✕</button>
+          </form>
+        )}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
         <label className="flex items-center gap-1 text-xs text-slate-400">
           {t("t.created")}
           <input type="date" className="input !w-auto !py-1" value={range.from} onChange={(e) => { setRange((r) => ({ ...r, from: e.target.value })); setPage(1); }} aria-label={t("t.from")} />
@@ -239,7 +349,7 @@ export function ResourceTable({
         ) : data.rows.length === 0 ? (
           <div className="p-4"><Empty>{t("t.empty")}</Empty></div>
         ) : (
-          <table className="table-base">
+          <table className={`table-base ${dense ? "table-dense" : ""}`}>
             <thead className={large ? "sticky top-0 z-10 bg-ink-900" : undefined}>
               <tr>
                 {columns.map((c) => <th key={c.name}>{fieldLabel(lang, c.label)}</th>)}
@@ -250,7 +360,15 @@ export function ResourceTable({
               {win.top > 0 && <tr aria-hidden style={{ height: win.top }} />}
               {data.rows.slice(win.start, win.end).map((row) => (
                 <tr key={row.id as string} className={`${row.deletedAt ? "opacity-50" : ""} ${large ? "whitespace-nowrap" : ""}`} style={large ? { height: ROW_H } : undefined}>
-                  {columns.map((c) => <td key={c.name}>{cell(c, row)}</td>)}
+                  {columns.map((c, i) =>
+                    i === 0 && !row.deletedAt ? (
+                      <td key={c.name}>
+                        <button className="text-start font-medium text-white hover:text-accent" onClick={() => setDrawer({ row, labels: data.labels })}>{cell(c, row)}</button>
+                      </td>
+                    ) : (
+                      <td key={c.name}>{cell(c, row)}</td>
+                    ),
+                  )}
                   <td className="whitespace-nowrap text-end">
                     <div className="flex justify-end gap-1">
                       {!!row.isFrozen && <Badge tone="amber">{t("t.frozen")}</Badge>}
@@ -340,6 +458,23 @@ export function ResourceTable({
           />
         )}
       </Modal>
+
+      <RecordDrawer
+        open={!!drawer}
+        onClose={() => setDrawer(null)}
+        company={company}
+        resourceKey={resourceKey}
+        fields={fields}
+        row={drawer?.row ?? null}
+        labels={drawer?.labels ?? {}}
+        title={drawer ? String(drawer.row[columns[0]?.name ?? "id"] ?? "") || String(drawer.row.name ?? drawer.row.title ?? "") : ""}
+        selfId={selfId}
+        canEdit={perms.update}
+        canCreateTasks={taskPerms.create}
+        canUpdateTasks={taskPerms.update}
+        canViewContracts={canViewContracts}
+        onEdit={() => { if (drawer) { setEditing(drawer.row); setDrawer(null); } }}
+      />
 
       <ActionDialog t={t} company={company} dialog={dialog} close={() => setDialog(null)} act={act} />
     </div>

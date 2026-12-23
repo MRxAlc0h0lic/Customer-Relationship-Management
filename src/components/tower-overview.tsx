@@ -120,7 +120,7 @@ export function TowerOverview({ initial }: { initial: Overview }) {
                   {u.name}
                   <div className="ms-4 font-mono text-[11px] text-slate-500">{u.companyName ?? "launcher"} · {u.currentRoute}</div>
                 </span>
-                <span className="font-mono text-[11px] text-slate-500">{ago(u.lastSeenAt)}</span>
+                <span className="font-mono text-[11px] text-slate-500" suppressHydrationWarning>{ago(u.lastSeenAt)}</span>
               </li>
             ))}
           </ul>

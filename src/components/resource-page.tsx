@@ -23,6 +23,9 @@ export async function ResourceSection({ ctx, resourceKey, initialFilters }: { ct
       freezable={def.freezable}
       initialFilters={initialFilters}
       scaleTier={ctx.company.scaleTier}
+      selfId={ctx.actor.id}
+      canViewContracts={ctx.canViewContracts}
+      taskPerms={(({ create, update }) => ({ create, update }))(tablePerms(ctx, "activity"))}
     />
   );
 }

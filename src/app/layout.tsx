@@ -4,10 +4,16 @@ import { dirOf, LANG_COOKIE, THEME_COOKIE } from "@/lib/i18n";
 import { PrefsProvider } from "@/components/prefs";
 import "./globals.css";
 
-export const metadata: Metadata = {
-  title: "Control Tower — Multi-Company Operations Platform",
-  description: "CRM, contracts, PR and operations control for the group's six companies",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { lang, t } = await getPrefs();
+  return {
+    title: { default: t("brand"), template: `%s · ${t("brand")}` },
+    description:
+      lang === "ar"
+        ? "إدارة العملاء والعقود والعلاقات العامة والعمليات لشركات المجموعة الست"
+        : "CRM, contracts, PR and operations for Plan B, Lead Organization, Pixel Studio, Lead Events, HIS Habib Institution Solutions and Vibes",
+  };
+}
 
 /**
  * Runs before first paint. The server already rendered with the cookie values, so normally this only

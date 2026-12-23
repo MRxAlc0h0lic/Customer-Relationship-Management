@@ -107,7 +107,11 @@ export async function deleteUser(actor: Actor, userId: string) {
   await db.$transaction(async (tx) => {
     const before = await tx.user.findFirst({ where: { id: userId, deletedAt: null } });
     if (!before) throw notFound();
-    if (before.systemRole === "FOUNDER_ADMIN") throw badRequest("The Founder account cannot be deleted");
+    // A founder-level account may be removed only while another active founder remains.
+    if (before.systemRole === "FOUNDER_ADMIN") {
+      const others = await tx.user.count({ where: { systemRole: "FOUNDER_ADMIN", deletedAt: null, isSuspended: false, id: { not: userId } } });
+      if (others === 0) throw badRequest("The last founder account cannot be deleted");
+    }
     const after = await tx.user.update({ where: { id: userId }, data: { deletedAt: new Date(), isSuspended: true } });
     await audit(tx, { actorId: actor.id, action: "delete", entity: "users", entityId: userId, before, after, ip: actor.ip });
   });
@@ -253,7 +257,7 @@ export async function controlTower(actor: Actor) {
   }
   for (const c of perCompany) {
     if (c.operationsPaused) alerts.push({ level: "warning", message: `${c.name} operations are paused${c.pausedReason ? ` — ${c.pausedReason}` : ""}` });
-    if (c.overdueTasks > 0) alerts.push({ level: c.overdueTasks > 5 ? "critical" : "info", message: `${c.name}: ${c.overdueTasks} overdue task(s)`, href: `/c/${c.slug}/activities` });
+    if (c.overdueTasks > 0) alerts.push({ level: c.overdueTasks > 5 ? "critical" : "info", message: `${c.name}: ${c.overdueTasks} overdue task(s)`, href: `/c/${c.slug}/tasks?bucket=overdue` });
   }
   if (failedLogins >= 5) alerts.push({ level: "critical", message: `${failedLogins} failed logins in the last 24h`, href: "/control-tower/access" });
 

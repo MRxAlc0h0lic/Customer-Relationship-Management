@@ -2,7 +2,8 @@ import "server-only";
 import { Prisma } from "@prisma/client";
 import type { Tx } from "../db";
 import type { CompanyCtx } from "../context";
-import { badRequest } from "../errors";
+import { badRequest, forbidden } from "../errors";
+import { can } from "@/lib/rbac";
 import { SEGMENT_LABELS, segmentAllowed, type TargetSegment } from "@/lib/companies";
 
 type Data = Record<string, unknown>;
@@ -85,6 +86,13 @@ export const HOOKS: Record<string, ResourceHooks> = {
   },
 
   activities: {
+    validate({ ctx, data }) {
+      // Linking a task to a contract reveals that the contract exists; only people who may read
+      // contracts in this company can set the link.
+      if (data.contractId && !can({ role: ctx.role, canViewContracts: ctx.canViewContracts }, "contracts", "read")) {
+        throw forbidden("You do not have access to contracts in this company");
+      }
+    },
     beforeWrite({ data, before }) {
       if (data.status === undefined) return;
       if (data.status === "DONE" && before?.status !== "DONE") data.completedAt = new Date();

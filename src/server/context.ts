@@ -9,6 +9,8 @@ export interface Actor {
   id: string;
   email: string;
   name: string;
+  /** Arabic display name, when set. */
+  nameAr?: string | null;
   isFounder: boolean;
   mustResetPassword: boolean;
   memberships: Pick<UserCompanyMembership, "companyId" | "role" | "isSuspended" | "pausedOperations" | "canViewContracts">[];
@@ -33,6 +35,7 @@ export async function loadActor(userId: string, extra?: { sessionId?: string; ip
     id: user.id,
     email: user.email,
     name: user.name,
+    nameAr: user.nameAr,
     isFounder: user.systemRole === "FOUNDER_ADMIN",
     mustResetPassword: user.mustResetPassword,
     memberships: user.memberships,

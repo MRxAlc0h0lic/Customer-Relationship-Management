@@ -16,29 +16,29 @@ export default async function CompanyLayout({ children, params }: { children: Re
   const meta = COMPANY_META[ctx.company.kind as CompanyKind];
   const s = { role: ctx.role, canViewContracts: ctx.canViewContracts };
   const base = `/c/${ctx.company.slug}`;
-  const items: { href: string; label: string; section?: string }[] = [
-    { href: base, label: t("ws.dashboard"), section: t("ws.workspace") },
-    { href: `${base}/contacts`, label: t("ws.contacts") },
-    { href: `${base}/pipeline`, label: t("ws.pipeline") },
-    { href: `${base}/leads`, label: t("ws.leads") },
-    { href: `${base}/activities`, label: t("ws.activities") },
-    { href: `${base}/pr`, label: t("ws.pr") },
+  const crm = (m: string) => meta.modules.includes(m) && can(s, RESOURCES[m].group, "read");
+  const items: { href: string; label: string; section?: string; icon?: string }[] = [
+    { href: base, label: t("ws.dashboard"), section: t("nav.g.overview"), icon: "◱" },
+    { href: `${base}/leads`, label: t("ws.leads"), section: t("nav.g.sales"), icon: "◎" },
+    { href: `${base}/contacts`, label: t("ws.contacts"), icon: "◉" },
+    ...(crm("accounts") ? [{ href: `${base}/m/accounts`, label: resLabel("accounts"), icon: "▣" }] : []),
+    { href: `${base}/pipeline`, label: t("ws.pipeline"), icon: "◆" },
+    { href: `${base}/tasks`, label: t("ws.activities"), section: t("nav.g.work"), icon: "☑" },
+    { href: `${base}/pr`, label: t("ws.pr"), icon: "✦" },
     ...meta.modules
-      .filter((m) => can(s, RESOURCES[m].group, "read"))
-      .map((m, i) => ({ href: `${base}/m/${m}`, label: resLabel(m), section: i === 0 ? meta.name : undefined })),
+      .filter((m) => m !== "accounts" && can(s, RESOURCES[m].group, "read"))
+      .map((m, i) => ({ href: `${base}/m/${m}`, label: resLabel(m), section: i === 0 ? meta.name : undefined, icon: "▸" })),
   ];
-  const admin: { href: string; label: string; section?: string }[] = [];
-  if (can(s, "contracts", "read")) admin.push({ href: `${base}/contracts`, label: t("ws.contracts") });
-  if (can(s, "crm", "import") || can(s, "crm", "export")) admin.push({ href: `${base}/import`, label: t("ws.import") });
-  if (can(s, "settings", "read")) admin.push({ href: `${base}/settings`, label: t("ws.settings") });
-  if (ctx.role === "FOUNDER_ADMIN" || ctx.role === "COMPANY_ADMIN") {
-    admin.push({ href: `${base}/access`, label: t("ws.access") });
-    admin.push({ href: `${base}/audit`, label: t("ws.audit") });
-  }
+  const admin: { href: string; label: string; section?: string; icon?: string }[] = [];
+  if (can(s, "contracts", "read")) admin.push({ href: `${base}/contracts`, label: t("ws.contracts"), icon: "§" });
+  if (ctx.role === "FOUNDER_ADMIN" || ctx.role === "COMPANY_ADMIN") admin.push({ href: `${base}/access`, label: t("ws.access"), icon: "⚿" });
+  if (can(s, "settings", "read")) admin.push({ href: `${base}/settings`, label: t("ws.settings"), icon: "⚙" });
+  if (can(s, "crm", "import") || can(s, "crm", "export")) admin.push({ href: `${base}/import`, label: t("ws.import"), icon: "⇅" });
+  if (ctx.role === "FOUNDER_ADMIN" || ctx.role === "COMPANY_ADMIN") admin.push({ href: `${base}/audit`, label: t("ws.audit"), icon: "⌚" });
   if (admin.length) admin[0].section = t("ws.administration");
 
   return (
-    <div className="mx-auto flex max-w-[1500px] gap-6 px-4 py-6">
+    <div className="mx-auto flex max-w-[1500px] gap-6 px-4 py-6" style={{ ["--ws" as string]: ctx.company.color }}>
       <aside className="hidden w-56 shrink-0 lg:block">
         <div className="sticky top-20 space-y-4">
           <div className="panel p-4">

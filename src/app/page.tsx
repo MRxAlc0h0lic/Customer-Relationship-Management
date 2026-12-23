@@ -9,6 +9,7 @@ import { compact } from "@/lib/format";
 import { Badge } from "@/components/ui";
 import { Heartbeat } from "@/components/heartbeat";
 import { TopBar } from "@/components/top-bar";
+import { topBarCompanies } from "@/server/topbar";
 
 export const dynamic = "force-dynamic";
 
@@ -41,8 +42,8 @@ export default async function LauncherPage() {
   return (
     <div className="min-h-screen">
       <TopBar
-        user={actor ? { name: actor.name, email: actor.email, isFounder: actor.isFounder } : null}
-        companies={mine.map((c) => ({ slug: c.slug, name: c.name, color: c.color, role: c.role, suspended: c.suspended }))}
+        user={actor ? { name: actor.name, nameAr: actor.nameAr, email: actor.email, isFounder: actor.isFounder } : null}
+        companies={topBarCompanies(mine)}
       />
       {actor && <Heartbeat companyIds={Object.fromEntries(mine.map((c) => [c.slug, c.id]))} />}
 

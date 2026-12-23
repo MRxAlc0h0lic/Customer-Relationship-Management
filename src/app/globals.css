@@ -11,10 +11,13 @@ html.light {
 
 body {
   @apply bg-ink-950 text-slate-200 antialiased;
-  background-image:
-    radial-gradient(1200px 600px at 10% -10%, rgb(var(--c-accent) / 0.07), transparent 60%),
-    radial-gradient(900px 500px at 110% 10%, rgba(99, 102, 241, 0.06), transparent 60%);
-  background-attachment: fixed;
+}
+
+/* Theme flips are instant: no colour transitions while the class changes (see prefs.tsx). */
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
+  transition: none !important;
 }
 
 /* Arabic: a typeface with proper Arabic shaping first; no letter-spacing on Arabic script. */
@@ -40,7 +43,7 @@ html[lang="ar"] .badge {
 
 @layer components {
   .panel {
-    @apply rounded-xl border border-ink-600/60 bg-ink-900/80 backdrop-blur;
+    @apply rounded-xl border border-ink-700 bg-ink-900;
   }
   html.light .panel {
     @apply bg-ink-900 shadow-sm;
@@ -69,6 +72,10 @@ html[lang="ar"] .badge {
   .pill-opt {
     @apply rounded-full px-2.5 py-1 font-medium text-slate-400 transition hover:text-white;
   }
+  /* 28×28 language / theme toggles in the top bar */
+  .pref-btn {
+    @apply inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full p-1 text-slate-400 transition-colors hover:bg-ink-800 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60;
+  }
   .pill-opt[aria-pressed="true"] {
     @apply bg-accent/15 text-accent;
   }
@@ -87,4 +94,96 @@ html[lang="ar"] .badge {
   .kicker {
     @apply font-mono text-[10px] uppercase tracking-[0.2em] text-accent/80;
   }
+
+  /* ── App shell ─────────────────────────────────────────── */
+  .topbar {
+    @apply border-b border-ink-700 bg-ink-950/90 backdrop-blur;
+  }
+  html.light .topbar {
+    @apply bg-ink-900/95;
+  }
+  .icon-btn {
+    @apply inline-flex h-8 w-8 items-center justify-center rounded-full border border-ink-600 text-slate-300 transition hover:border-accent/60 hover:text-white;
+  }
+  .menu {
+    @apply absolute z-40 mt-2 min-w-[200px] rounded-xl border border-ink-600 bg-ink-900 p-1 text-sm shadow-xl;
+  }
+  .menu-item {
+    @apply block rounded-lg px-3 py-1.5 text-slate-300 hover:bg-ink-800 hover:text-white;
+  }
+
+  /* Segmented control (task buckets, density) */
+  .seg {
+    @apply inline-flex items-center gap-0.5 rounded-lg border border-ink-600 bg-ink-900 p-0.5;
+  }
+  .seg-opt {
+    @apply inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm text-slate-400 transition hover:text-white;
+  }
+  .seg-opt[aria-selected="true"],
+  .seg-opt[aria-pressed="true"] {
+    @apply bg-ink-800 font-medium text-white shadow-sm;
+  }
+  .seg-count {
+    @apply rounded-full bg-ink-700 px-1.5 text-[11px] font-medium text-slate-300;
+  }
+
+  /* Quick-filter chips */
+  .chip {
+    @apply inline-flex h-7 items-center rounded-full border border-ink-600 px-3 text-xs text-slate-400 transition hover:border-accent/50 hover:text-white;
+  }
+  .chip[aria-pressed="true"] {
+    @apply border-accent/60 bg-accent/10 text-accent;
+  }
+
+  /* Sidebar: grouped modules with a workspace-coloured active indicator */
+  .nav-group {
+    @apply mb-1 mt-5 px-3 text-[11px] font-medium text-slate-500;
+  }
+  .nav-item {
+    @apply relative flex items-center gap-2.5 rounded-lg px-3 py-1.5 text-slate-400 transition hover:bg-ink-800 hover:text-slate-100;
+  }
+  .nav-item[aria-current="page"] {
+    @apply bg-ink-800 font-medium text-white;
+  }
+  .nav-item[aria-current="page"]::before {
+    content: "";
+    @apply absolute inset-y-1.5 start-0 w-[3px] rounded-full;
+    background: var(--ws, rgb(var(--c-accent)));
+  }
+  .nav-icon {
+    @apply w-4 shrink-0 text-center text-[13px] leading-none text-slate-500;
+  }
+  .nav-item[aria-current="page"] .nav-icon {
+    color: var(--ws, rgb(var(--c-accent)));
+  }
+
+  /* Dense table rows */
+  .table-dense td {
+    @apply py-1 text-[13px];
+  }
+  .table-dense th {
+    @apply py-1.5;
+  }
+
+  /* Slide-over drawer */
+  .drawer {
+    animation: drawer-in 160ms ease-out;
+  }
 }
+
+@keyframes drawer-in {
+  from {
+    transform: translateX(16px);
+    opacity: 0;
+  }
+}
+[dir="rtl"] .drawer {
+  animation-name: drawer-in-rtl;
+}
+@keyframes drawer-in-rtl {
+  from {
+    transform: translateX(-16px);
+    opacity: 0;
+  }
+}
+

@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-export function CompanyNav({ items, compact }: { items: { href: string; label: string; section?: string }[]; compact?: boolean }) {
+export function CompanyNav({ items, compact }: { items: { href: string; label: string; section?: string; icon?: string }[]; compact?: boolean }) {
   const pathname = usePathname();
   const isActive = (href: string) => pathname === href || (href.split("/").length > 3 && pathname.startsWith(href + "/"));
   if (compact) {
@@ -18,12 +18,10 @@ export function CompanyNav({ items, compact }: { items: { href: string; label: s
     <nav className="space-y-0.5 text-sm">
       {items.map((i) => (
         <div key={i.href}>
-          {i.section && <div className="kicker mb-1 mt-4 px-3 !text-slate-500">{i.section}</div>}
-          <Link
-            href={i.href}
-            className={`block rounded-md px-3 py-1.5 transition ${isActive(i.href) ? "bg-accent/10 text-accent shadow-[inset_2px_0_0_rgb(var(--c-accent))] rtl:shadow-[inset_-2px_0_0_rgb(var(--c-accent))]" : "text-slate-400 hover:bg-ink-800 hover:text-slate-100"}`}
-          >
-            {i.label}
+          {i.section && <div className="nav-group">{i.section}</div>}
+          <Link href={i.href} className="nav-item" aria-current={isActive(i.href) ? "page" : undefined}>
+            {i.icon && <span className="nav-icon" aria-hidden>{i.icon}</span>}
+            <span className="truncate">{i.label}</span>
           </Link>
         </div>
       ))}

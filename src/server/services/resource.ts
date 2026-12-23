@@ -8,6 +8,7 @@ import { getResource, resourceEnabledFor, type ResourceDef } from "@/lib/resourc
 import type { CompanyKind } from "@/lib/companies";
 import { assertRefs, delegate, resolveLabels } from "./refs";
 import { HOOKS } from "./hooks";
+import { can } from "@/lib/rbac";
 
 type Row = Record<string, unknown>;
 
@@ -62,7 +63,7 @@ export async function listRecords(ctx: CompanyCtx, key: string, opts: ListOption
   ]);
   const hasMore = found.length > pageSize;
   const rows = hasMore ? found.slice(0, pageSize) : found;
-  const labels = await resolveLabels(db, ctx.company.id, def.fields, rows);
+  const labels = redactLabels(ctx, await resolveLabels(db, ctx.company.id, def.fields, rows));
   return { rows: serialize(rows), total, page, pageSize, labels, nextCursor: hasMore ? (rows[rows.length - 1].id as string) : null, scaleTier: ctx.company.scaleTier };
 }
 
@@ -96,8 +97,16 @@ export async function getRecord(ctx: CompanyCtx, key: string, id: string) {
   assertCan(ctx, def.group, "read");
   const row = await delegate(db, def.model).findFirst({ where: { id, companyId: ctx.company.id, deletedAt: null } });
   if (!row) throw notFound();
-  const labels = await resolveLabels(db, ctx.company.id, def.fields, [row]);
+  const labels = redactLabels(ctx, await resolveLabels(db, ctx.company.id, def.fields, [row]));
   return { row: serialize(row) as Row, labels };
+}
+
+/** Contract titles are confidential: without contract read access a linked contract shows as restricted. */
+export function redactLabels(ctx: CompanyCtx, labels: Record<string, Record<string, string>>) {
+  if (labels.contractId && !can({ role: ctx.role, canViewContracts: ctx.canViewContracts }, "contracts", "read")) {
+    labels.contractId = Object.fromEntries(Object.keys(labels.contractId).map((id) => [id, "🔒"]));
+  }
+  return labels;
 }
 
 async function customDefs(tx: Tx, ctx: CompanyCtx, def: ResourceDef) {

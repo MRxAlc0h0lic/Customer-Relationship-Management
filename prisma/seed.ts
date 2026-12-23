@@ -13,10 +13,31 @@ const admin = process.env.SEED_ADMIN_EMAIL && process.env.SEED_ADMIN_PASSWORD
   ? { email: process.env.SEED_ADMIN_EMAIL, password: process.env.SEED_ADMIN_PASSWORD, name: process.env.SEED_ADMIN_NAME }
   : null;
 
-seed(db, { log: true, planBBulkRows: Number.isFinite(bulk) ? bulk : 0, admin })
+// Second founder-level account (co-founder). Credentials come only from the environment.
+const isProd = process.env.NODE_ENV === "production" || !!process.env.VERCEL;
+const coPassword = process.env.SEED_COFOUNDER_PASSWORD ?? "";
+const weak = coPassword.length > 0 && coPassword.length < 10; // below the app's password policy
+const cofounder = process.env.SEED_COFOUNDER_EMAIL && coPassword
+  ? {
+      email: process.env.SEED_COFOUNDER_EMAIL,
+      password: coPassword,
+      name: process.env.SEED_COFOUNDER_NAME,
+      nameAr: process.env.SEED_COFOUNDER_NAME_AR,
+      // Rotate before production: forced when asked, and always for a weak password on a production host.
+      mustResetPassword: process.env.SEED_COFOUNDER_ROTATE === "true" || (isProd && weak),
+    }
+  : null;
+if (cofounder && weak) {
+  console.warn(
+    `⚠ SEED_COFOUNDER_PASSWORD is shorter than the 10-character policy. Local/seed use only — rotate it before production` +
+      (cofounder.mustResetPassword ? " (a change will be required at first sign-in)." : " (set SEED_COFOUNDER_ROTATE=\"true\" to force a change at first sign-in)."),
+  );
+}
+
+seed(db, { log: true, planBBulkRows: Number.isFinite(bulk) ? bulk : 0, admin, founders: cofounder ? [cofounder] : [], demoFounder: process.env.SEED_DEMO_FOUNDER !== "false" })
   .then((r) => {
     console.log("\nSeed complete (idempotent — safe to re-run).");
-    console.log(`Founder login: ${r.founderEmail}`);
+    console.log(`Records attributed to: ${r.founderEmail}`);
     console.log("Role logins:   <role>.<company-slug>@group.example  e.g. admin.plan-b@group.example, sales.vibes@group.example");
     console.log("Multi-company: sara.multi@group.example (Vibes admin, Pixel sales, Plan B viewer)");
     console.log("Password for all seeded accounts: the SEED_PASSWORD value (default ControlTower#2026)");

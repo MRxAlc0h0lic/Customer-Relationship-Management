@@ -61,9 +61,12 @@ export interface SeedAdmin {
   email: string;
   password: string;
   name?: string;
+  nameAr?: string;
+  /** Force a password change at first sign-in (use for any shared/initial password). */
+  mustResetPassword?: boolean;
 }
 
-export async function seed(db: PrismaClient, opts: { password?: string; log?: boolean; planBBulkRows?: number; admin?: SeedAdmin | null } = {}): Promise<SeedResult> {
+export async function seed(db: PrismaClient, opts: { password?: string; log?: boolean; planBBulkRows?: number; admin?: SeedAdmin | null; founders?: SeedAdmin[]; demoFounder?: boolean } = {}): Promise<SeedResult> {
   const password = opts.password ?? process.env.SEED_PASSWORD ?? "ControlTower#2026";
   const hash = await bcrypt.hash(password, 10);
   const log = (m: string) => opts.log && console.log(m);
@@ -90,21 +93,47 @@ export async function seed(db: PrismaClient, opts: { password?: string; log?: bo
     users[email] = u.id;
     return u.id;
   };
-  const founderEmail = "dr@group.example";
-  await mkUser(founderEmail, "Dr. Ahmed Mansour", "د. أحمد منصور", { systemRole: "FOUNDER_ADMIN" });
+  // Demo founder (dr@group.example). Skip it with demoFounder: false (SEED_DEMO_FOUNDER="false") when a
+  // real founder account is configured; seeded records are then attributed to that account instead.
+  const skipDemo = opts.demoFounder === false && !!opts.admin?.email && !!opts.admin.password;
+  let founderEmail = "dr@group.example";
+  if (!skipDemo) await mkUser(founderEmail, "Dr. Ahmed Mansour", "د. أحمد منصور", { systemRole: "FOUNDER_ADMIN" });
 
   // Super admin from SEED_ADMIN_EMAIL / SEED_ADMIN_PASSWORD (.env, never committed). Same powers as
   // the Founder: every company, no re-login when switching. Created once; later changes are kept.
-  if (opts.admin?.email && opts.admin.password) {
-    const email = opts.admin.email.trim().toLowerCase();
+  // Additional founder-level accounts (e.g. a co-founder) come from SEED_COFOUNDER_* the same way.
+  // A newly created account is recorded in audit_logs as a system action.
+  for (const a of [opts.admin, ...(opts.founders ?? [])]) {
+    if (!a?.email || !a.password) continue;
+    const email = a.email.trim().toLowerCase();
+    const existing = await db.user.findUnique({ where: { email }, select: { id: true } });
     const u = await db.user.upsert({
       where: { email },
-      create: { email, name: opts.admin.name?.trim() || "Super Admin", passwordHash: await bcrypt.hash(opts.admin.password, 12), systemRole: "FOUNDER_ADMIN" },
+      create: {
+        email,
+        name: a.name?.trim() || "Super Admin",
+        nameAr: a.nameAr?.trim() || null,
+        passwordHash: await bcrypt.hash(a.password, 12),
+        systemRole: "FOUNDER_ADMIN",
+        mustResetPassword: a.mustResetPassword ?? false,
+      },
       update: {},
     });
     users[email] = u.id;
-    log(`super admin ${email} ✓`);
+    if (!existing) {
+      await db.auditLog.create({
+        data: {
+          actorId: null,
+          action: "seed_founder",
+          entity: "User",
+          entityId: u.id,
+          after: { email, name: u.name, nameAr: u.nameAr, systemRole: "FOUNDER_ADMIN", scope: "all companies", mustResetPassword: u.mustResetPassword },
+        },
+      });
+    }
+    log(`founder-level account ${email} ${existing ? "(already present, unchanged)" : "created"} ✓`);
   }
+  if (skipDemo) founderEmail = opts.admin!.email.trim().toLowerCase();
 
   const staffId: Record<CompanyKind, Record<Role, string>> = {} as never;
   for (const c of COMPANIES) {

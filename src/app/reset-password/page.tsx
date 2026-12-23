@@ -10,7 +10,7 @@ export default async function ResetPasswordPage() {
   const { t } = await getPrefs();
   return (
     <div className="min-h-screen">
-      <TopBar user={{ name: actor.name, email: actor.email, isFounder: actor.isFounder }} context={{ title: t("brand"), pill: t("reset.change") }} />
+      <TopBar user={{ name: actor.name, nameAr: actor.nameAr, email: actor.email, isFounder: actor.isFounder }} context={{ title: t("brand"), pill: t("reset.change") }} />
       <main className="flex items-center justify-center p-4 pt-12">
         <div className="panel w-full max-w-sm space-y-4 p-8 shadow-glow">
           <div>
