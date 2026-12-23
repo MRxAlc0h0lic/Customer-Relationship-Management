@@ -10,19 +10,15 @@ import { Badge } from "@/components/ui";
 import { Heartbeat } from "@/components/heartbeat";
 import { TopBar } from "@/components/top-bar";
 import { topBarCompanies } from "@/server/topbar";
+import { isDatabaseError, logDatabaseError } from "@/server/errors";
+import { SystemNotice } from "@/components/system-notice";
 
 export const dynamic = "force-dynamic";
 
-/**
- * Public company launcher, the entry point of the platform. Anyone sees the six companies (public
- * profile only, no tenant data). Picking one leads to that company's sign-in; once signed in,
- * cards open the workspaces the account can enter and show live figures for them.
- */
-export default async function LauncherPage() {
-  const { lang, t } = await getPrefs();
+/** Everything the launcher reads from the database, in one place so an outage can be caught once. */
+async function loadLauncher() {
   const actor = await optionalActor();
   const [all, mine] = await Promise.all([db.company.findMany({ orderBy: { createdAt: "asc" } }), actor ? companiesForActor(actor) : Promise.resolve([])]);
-  const access = new Map(mine.map((c) => [c.id, c]));
   const stats = actor
     ? await Promise.all(
         mine
@@ -36,6 +32,40 @@ export default async function LauncherPage() {
           }),
       )
     : [];
+  return { actor, all, mine, stats };
+}
+
+/**
+ * Public company launcher, the entry point of the platform. Anyone sees the six companies (public
+ * profile only, no tenant data). Picking one leads to that company's sign-in; once signed in,
+ * cards open the workspaces the account can enter and show live figures for them.
+ */
+export default async function LauncherPage() {
+  const { lang, t } = await getPrefs();
+  let data: Awaited<ReturnType<typeof loadLauncher>>;
+  try {
+    data = await loadLauncher();
+  } catch (e) {
+    if (!isDatabaseError(e)) throw e;
+    logDatabaseError("launcher", e);
+    return (
+      <div className="min-h-screen">
+        <TopBar user={null} companies={[]} />
+        <SystemNotice
+          title={t("sys.downTitle")}
+          actions={
+            <a href="/" className="btn btn-primary">
+              {t("sys.retry")}
+            </a>
+          }
+        >
+          <p>{t("sys.downBody")}</p>
+        </SystemNotice>
+      </div>
+    );
+  }
+  const { actor, all, mine, stats } = data;
+  const access = new Map(mine.map((c) => [c.id, c]));
   const byId = Object.fromEntries(stats.map((s) => [s.id, s]));
   const arrow = lang === "ar" ? "←" : "→";
 

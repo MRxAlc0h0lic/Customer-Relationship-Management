@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { getPrefs } from "@/server/prefs";
 import { dirOf, LANG_COOKIE, THEME_COOKIE } from "@/lib/i18n";
-import { PrefsProvider } from "@/components/prefs";
+import { PrefControls, PrefsProvider } from "@/components/prefs";
+import { SystemNotice } from "@/components/system-notice";
+import { databaseUrlProblem } from "@/server/db";
 import "./globals.css";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -33,14 +35,30 @@ else{localStorage.setItem(L,d.lang)}
 }catch(e){}})();`;
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const { lang, theme } = await getPrefs();
+  const { lang, theme, t } = await getPrefs();
+  // Without a usable DATABASE_URL every page would throw on its first query; show setup steps instead.
+  const dbProblem = databaseUrlProblem();
   return (
     <html lang={lang} dir={dirOf(lang)} className={theme} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: SYNC }} />
       </head>
       <body className="min-h-screen font-sans">
-        <PrefsProvider lang={lang} theme={theme}>{children}</PrefsProvider>
+        <PrefsProvider lang={lang} theme={theme}>
+          {dbProblem ? (
+            <>
+              <div className="flex justify-end gap-1 p-3">
+                <PrefControls />
+              </div>
+              <SystemNotice title={t("sys.setupTitle")}>
+                <p>{t(dbProblem === "missing" ? "sys.setupMissing" : "sys.setupInvalid")}</p>
+                <p>{t("sys.setupSteps")}</p>
+              </SystemNotice>
+            </>
+          ) : (
+            children
+          )}
+        </PrefsProvider>
       </body>
     </html>
   );
