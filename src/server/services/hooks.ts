@@ -58,7 +58,7 @@ export const HOOKS: Record<string, ResourceHooks> = {
   },
   deals: {
     async beforeWrite({ tx, ctx, data, before, mode }) {
-      let pipelineId = (data.pipelineId as string) ?? undefined;
+      let pipelineId: string | undefined = (data.pipelineId as string | undefined) ?? undefined;
       if (!pipelineId && data.stageId) {
         // A stage alone identifies its pipeline (e.g. imports that only name the stage).
         const s = await tx.pipelineStage.findFirst({ where: { id: data.stageId as string, pipeline: { companyId: ctx.company.id } } });
@@ -71,7 +71,7 @@ export const HOOKS: Record<string, ResourceHooks> = {
         pipelineId = p.id;
       }
       data.pipelineId = pipelineId;
-      let stageId = (data.stageId as string) ?? (data.pipelineId !== before?.pipelineId ? undefined : (before?.stageId as string));
+      let stageId: string | undefined = (data.stageId as string | undefined) ?? (data.pipelineId !== before?.pipelineId ? undefined : (before?.stageId as string | undefined));
       if (!stageId) {
         const first = await tx.pipelineStage.findFirst({ where: { pipelineId }, orderBy: { order: "asc" } });
         if (!first) throw badRequest("Pipeline has no stages");

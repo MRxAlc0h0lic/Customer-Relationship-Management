@@ -122,7 +122,7 @@ export async function pageCompanyCtx(slug: string): Promise<CompanyCtx> {
     return await companyCtx(actor, slug);
   } catch {
     const { notFound } = await import("next/navigation");
-    notFound();
+    return notFound();
   }
 }
 

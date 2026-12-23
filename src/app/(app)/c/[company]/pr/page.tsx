@@ -13,7 +13,8 @@ const TABS = [
 
 export default async function PrPage({ params, searchParams }: { params: Promise<{ company: string }>; searchParams: Promise<{ tab?: string }> }) {
   const ctx = await pageCompanyCtx((await params).company);
-  const tab = TABS.find((t) => t.key === (await searchParams).tab)?.key ?? "pr-campaigns";
+  const requested = (await searchParams).tab;
+  const tab = TABS.find((t) => t.key === requested)?.key ?? "pr-campaigns";
   return (
     <>
       <PageHeader kicker={`${ctx.company.name} · PR`} title="PR & media relations" subtitle="Campaigns require admin approval before going active; pitches require approval before sending." />
