@@ -1,0 +1,52 @@
+# dependencies
+node_modules/
+.pnp
+.pnp.*
+
+# Next.js / build output
+.next/
+out/
+build/
+dist/
+next-env.d.ts
+*.tsbuildinfo
+
+# environment: secrets stay local; the template is committed
+.env
+.env.*
+!.env.example
+
+# local databases (embedded PostgreSQL data dirs, SQLite files)
+.pg-data/
+.pg-data-test/
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+
+# tests / coverage / caches
+coverage/
+.vitest/
+.cache/
+.turbo/
+.eslintcache
+
+# logs and temp files
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+*.log
+tmp/
+temp/
+*.tmp
+
+# OS / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# deployment
+.vercel/

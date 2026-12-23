@@ -1,0 +1,38 @@
+// Runs a real PostgreSQL 17 server from npm binaries — for machines without Docker.
+// Usage: npm run db:embedded   (leave it running; Ctrl+C to stop)
+// Creates the same user/databases as docker-compose.yml so .env.example works unchanged.
+import EmbeddedPostgres from "embedded-postgres";
+import { existsSync } from "node:fs";
+import path from "node:path";
+
+const port = Number(process.env.PGPORT ?? 5432);
+const databaseDir = path.resolve(process.env.PGDATA_DIR ?? ".pg-data");
+const fresh = !existsSync(path.join(databaseDir, "PG_VERSION"));
+
+const pg = new EmbeddedPostgres({
+  databaseDir,
+  user: "control",
+  password: "control",
+  port,
+  persistent: true,
+  onLog: () => {},
+});
+
+if (fresh) await pg.initialise();
+await pg.start();
+for (const name of ["control_platform", "control_platform_test"]) {
+  try {
+    await pg.createDatabase(name);
+  } catch {
+    /* already exists */
+  }
+}
+console.log(`PostgreSQL ready on postgresql://control:control@localhost:${port} (data: ${databaseDir})`);
+
+const stop = async () => {
+  await pg.stop();
+  process.exit(0);
+};
+process.on("SIGINT", stop);
+process.on("SIGTERM", stop);
+setInterval(() => {}, 1 << 30);

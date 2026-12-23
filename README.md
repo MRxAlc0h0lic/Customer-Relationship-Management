@@ -1,0 +1,139 @@
+# Control Tower — Multi-Company CRM, Contracts, PR & Operations Platform
+
+One platform for the group's six companies, with strict server-side RBAC and tenant isolation:
+
+| Company | Arabic | Profile | Company-specific modules |
+|---|---|---|---|
+| **Plan B** | بلان بي | Founded 2017 · B2B · `LARGE_DB` | Corporate accounts, cohorts, invoices, B2B deal pipeline |
+| **Lead Organization** | ليد أورجانيزيشن | B2C | Affiliates with referral tree, conversions, auto-generated multi-level commissions |
+| **Pixel Studio** | بيكسل ستوديو | B2B + B2C | Corporate **and** individual client accounts, creative briefs, deliverables, revisions, billing milestones |
+| **Lead Events** | ليد إيفنتس | B2B + B2C | Events, sponsors, vendors, attendees + check-in, pre/day/post-event checklists, follow-ups |
+| **HIS Habib Institution Solutions** | إتش آي إس — حبيب لحلول المؤسسات | B2B + B2C · `PRE_LAUNCH` | Consulting academy & courses on integrated identity / integrated administrative identity (الهوية المتكاملة / الهوية الإدارية المتكاملة): institutional consulting and course pipelines, course runs, accounts, invoices |
+| **Vibes** | فايبز | B2B | Client accounts, campaigns with ROI, KPI targets vs actuals, monthly retainers, invoices |
+
+After sign-in, the **company launcher** asks *"Which company workspace do you want to enter?"*. It shows all six companies as separate windows, with founded year, target segment, launch status and scale tier. You can enter the workspaces you belong to; the others are shown locked. The Founder also gets a switch to the **Founder Control Tower**.
+
+Every company also gets: shared **contacts** (cross-company graph), **pipelines/deals** (Kanban + table), **leads** (with convert-to-deal), **tasks / notes / follow-ups / visits / check-ins**, the full **PR module** (campaigns with approval, media contacts, pitches with approval, coverage tracking, press kits & links), **contracts**, **Excel/CSV import & export**, and an **audit log**.
+
+## Stack
+
+Next.js 15 (App Router) · TypeScript · Tailwind CSS · Prisma 6 · PostgreSQL 17 · Zod · SheetJS (`xlsx`) · bcrypt · Vitest
+
+## Setup
+
+Requirements: Node.js 20+ and either Docker **or** nothing else (an embedded PostgreSQL option is included).
+
+```bash
+npm install
+cp .env.example .env            # Windows: copy .env.example .env
+
+# 1) Start PostgreSQL — pick one:
+npm run db:up                   # Docker: postgres:17 on :5432 (creates control_platform + control_platform_test)
+npm run db:embedded             # No Docker: real PostgreSQL 17 from npm binaries; leave this terminal open
+
+# 2) Create the schema and load demo data
+npx prisma migrate dev --name init    # or: npm run db:push
+npm run db:seed                 # idempotent — safe to run any number of times
+# optional: a large Plan B dataset to exercise LARGE_DB mode
+SEED_PLAN_B_ROWS=50000 npm run db:seed
+
+# 3) Run
+npm run dev                     # http://localhost:3000
+```
+
+Production: `npm run build && npm run db:deploy && npm start` (serve behind HTTPS; cookies are `Secure` in production).
+
+The schema enables the `pg_trgm` extension, which backs trigram indexes for search on large tenants. The database role running migrations must be allowed to `CREATE EXTENSION` (the Docker and embedded databases are). **Upgrading an existing database:** run `npx prisma migrate dev --name company-metadata` (or `npm run db:push`), then `npm run db:seed`. The seed applies the new company metadata once, controlled by `Company.profileRevision`, and moves HIS's old `segment` custom field into the built-in lead `segment` column. Later Founder edits are never overwritten.
+
+### Seeded accounts
+
+All seeded accounts use the password in `SEED_PASSWORD` (default `ControlTower#2026`). **Change it before sharing a seeded environment.**
+
+| Who | Login |
+|---|---|
+| Founder (Dr.) — `FOUNDER_ADMIN` | `dr@group.example` |
+| Per company, per role | `<role>.<company-slug>@group.example` — roles `admin`, `leader`, `sales`, `organizer`, `viewer`; slugs `plan-b`, `lead-organization`, `pixel-studio`, `lead-events`, `his`, `vibes` (e.g. `sales.vibes@group.example`) |
+| Multi-company user | `sara.multi@group.example` — Vibes admin, Pixel Studio sales, Plan B viewer |
+| Suspended account (cannot log in) | `suspended.user@group.example` |
+| Member with paused operations | `paused.sales@group.example` (Lead Events) |
+
+`admin.plan-b@group.example` has been granted read access to Plan B contracts, to demonstrate the per-membership contract permission.
+
+## Verification
+
+```bash
+npm run typecheck   # TypeScript, no emit
+npm test            # resets and seeds the TEST database, runs integration tests against PostgreSQL
+npm run build       # production build
+```
+
+`npm test` uses `TEST_DATABASE_URL` and refuses to run if that URL does not contain `test`. The suite covers:
+
+- **Tenant isolation** — non-members get 404 for other companies; lists, reads, updates and deletes never cross `company_id`; foreign keys (deals, stages, contacts, owners) pointing into another company are rejected; module availability per company; cross-company contact graph hides other companies' amounts; company audit logs are scoped.
+- **RBAC** — the permission matrix, VIEWER read-only, SALES ownership limits, ORGANIZER scope, founder-only contracts with explicit read grants, admin-only PR approval.
+- **Founder controls** — company pause (HTTP 423 for everyone but the founder), per-member pause, record freeze/unfreeze, suspension enforced on every request with session revocation, forced password reset.
+- **Auth** — bcrypt hashes, hashed session tokens, rate limiting, token rotation.
+- **Business rules** — multi-level referral commissions, cycle-free referral trees, won/lost stages, lead conversion, revision counting, custom-field validation, soft delete/restore with audit diffs.
+- **Import/export** — Arabic CSV header detection, real `.xlsx` with dates, name→id reference resolution inside the tenant, row-level error reports, all-or-nothing vs valid-only commits, rollback on database errors, role-gated export.
+- **Seed idempotency** — the seed runs twice during setup.
+
+## Architecture
+
+```
+prisma/schema.prisma          data model: every tenant table carries companyId
+prisma/seed-data.ts           idempotent seed (deterministic ids + upsert)
+src/lib/                      client-safe: companies, RBAC matrix, resource definitions, formatting
+src/server/
+  auth/                       bcrypt passwords, DB sessions (hashed tokens, rotation), login rate limiting
+  context.ts                  Actor + CompanyCtx: membership check, suspension, pause, ownership guards
+  http.ts                     API wrapper (session → actor, rotation, same-origin check, error mapping)
+  audit.ts                    JSON before/after snapshots and field-level diffs
+  services/resource.ts        generic CRUD engine driven by src/lib/resources.ts
+  services/hooks.ts           business rules (commissions, stage status, approvals, revisions…)
+  services/*.ts               contacts graph, pipelines, contracts, founder tower, import/export, dashboards
+src/app/api/…                 REST endpoints (all under /api/c/[company]/… are tenant-scoped)
+src/app/(app)/…               hub, company workspaces, Founder Control Tower
+tests/                        integration tests against PostgreSQL
+```
+
+### Security model
+
+- **Every request** resolves the session server-side (`resolveSession`) and rejects revoked, expired, suspended or deleted accounts. The edge middleware only checks that a cookie exists.
+- Session cookies are `HttpOnly`, `SameSite=Lax`, `Secure` in production; only a SHA-256 of the token is stored. Tokens rotate every 15 minutes (via the presence heartbeat), have a 12-hour idle timeout and a 7-day absolute lifetime. Password resets and suspensions revoke all sessions.
+- Logins are throttled per email (5 failures / 15 min) and per IP (25 / 15 min), stored in the database so limits hold across instances.
+- Every tenant query includes `companyId` from the resolved context — never from the request body. Referenced ids are verified to belong to the same company. Unknown and forbidden companies both return 404.
+- State-changing API calls from another origin are rejected.
+- Contracts are visible only to the founder and to memberships with `canViewContracts`; only the founder can create, edit, renew, terminate, import or export them.
+- Deletes are soft by default (`deletedAt`); admins can restore, and only the founder can hard-delete.
+
+### Roles
+
+| Role | Scope |
+|---|---|
+| `FOUNDER_ADMIN` | Everything in all six companies; Control Tower; users, roles, suspension, password resets; pause companies / members; freeze records; contracts; full audit and access logs |
+| `COMPANY_ADMIN` | Their company: CRM, pipelines and custom fields, PR approvals, deletes and restores, import/export, company audit log |
+| `LEADER` | Supervises CRM, operations and PR; import/export; no deletes on CRM |
+| `SALES` | Leads, deals, contacts, follow-ups — edits limited to records they own, created or are assigned |
+| `ORGANIZER` | Operational modules (cohorts, events, checklists, briefs…), tasks, visits, PR execution — ownership-limited edits |
+| `VIEWER` | Read-only: visits, check-ins and status reviews; no finance, no contracts |
+
+A user can hold a different role in each company (`user_company_memberships`). Each membership can be suspended or have its operations paused independently.
+
+### Company metadata and target segments
+
+- Each company has a `foundedYear`, a `targetSegment` (`B2B`, `B2C`, `B2B_AND_B2C`), a `lifecycleStatus` (`ACTIVE`, `PRE_LAUNCH`), a `scaleTier` (`STANDARD`, `LARGE_DB`), and a full legal name, launch date and scope in English and Arabic. Only the Founder edits them, in **Control Tower → Company profiles**; every change is audited with a diff.
+- Leads have a `segment` (B2B/B2C) and accounts have a `clientType` (corporate/individual), both validated against the company's target segment. Plan B (B2B) rejects B2C leads and gives new leads B2B by default. Vibes rejects individual accounts. Pixel Studio, Lead Events and HIS accept both.
+- **`LARGE_DB` tenants (Plan B):** list APIs use keyset (cursor) pagination with an `id` tie-breaker, so deep pages stay fast and never skip or repeat rows. Tables scroll infinitely with virtualized rows. Search and filters are indexed: `(companyId, deletedAt, createdAt)` composites plus trigram GIN indexes on names and titles. Exports stream through the same cursor (up to 100,000 rows). Query parameters: `cursor`, `count=0` (skip the total), and `from` / `to` (created date).
+
+## Importing Dr.'s sheets
+
+Workspace → **Import / Export**: choose the entity, upload `.xlsx`/`.csv` (≤ 10 MB, ≤ 5,000 rows), review the auto-detected mapping (English and Arabic headers, plus custom fields), validate, then commit. Reference columns can hold human values: account and campaign names, affiliate codes, contact emails or names, pipeline and stage names, user emails. They are resolved only inside the current company. Choose **valid rows only** or **all-or-nothing**; either way the write is a single PostgreSQL transaction, and a database error rolls back everything. Contacts that already exist (same email or phone) are linked rather than duplicated. A downloadable error report lists the problems on each row.
+
+**Per-company workbooks.** A workbook can hold one sheet per company. Inside a workspace, the importer opens the sheet named for that company automatically (it matches the slug, name, Arabic name or full name, e.g. `Plan B`, `بلان بي`, `HIS courses`). Picking a sheet named for another company is refused. If you map a **Workspace** column (`workspace`, `مساحة العمل`, `الكيان`…), rows that name another company are rejected with a clear error instead of being imported into the wrong tenant. Segment cells accept `B2B`, `B2C`, `Corporate`, `Individual`, `شركات` and `أفراد`.
+
+**Company profiles (Founder).** Control Tower → Company profiles imports and exports one row per company. Recognised columns include `founded_year` / `سنة التأسيس`, `target_segment` / `الشريحة المستهدفة` and `status` / `الحالة`. Accepted values:
+- Target segment: `B2B`, `B2C`, `B2B & B2C`, `both`, `كلاهما`.
+- Status: `Active`, `Pre-launch`, `Upcoming`, `قريباً`.
+- Founded year: `2017`, `"2017.0"`, `٢٠١٧`, or a date cell.
+
+Blank cells keep the current value. Unknown companies, invalid years and duplicate rows are reported per row. The export re-imports with no changes.

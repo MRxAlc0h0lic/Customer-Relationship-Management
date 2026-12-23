@@ -1,0 +1,1195 @@
+// Multi-Company CRM, Contracts, PR & Operations Control Platform
+// Every tenant-owned table carries `companyId` and every query in
+// src/server is scoped by it (see src/server/services/*).
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  // pg_trgm backs the GIN indexes used by case-insensitive "contains" search on large tenants (Plan B).
+  extensions = [pg_trgm]
+}
+
+// ───────────────────────────── Enums ─────────────────────────────
+
+enum SystemRole {
+  FOUNDER_ADMIN
+  USER
+}
+
+enum Role {
+  COMPANY_ADMIN
+  LEADER
+  SALES
+  ORGANIZER
+  VIEWER
+}
+
+enum CompanyKind {
+  PLAN_B
+  LEAD_ORG
+  PIXEL_STUDIO
+  LEAD_EVENTS
+  HIS
+  VIBES
+}
+
+/// Which customers a company (or a single lead) targets.
+enum TargetSegment {
+  B2B
+  B2C
+  B2B_AND_B2C
+}
+
+enum LifecycleStatus {
+  ACTIVE
+  PRE_LAUNCH
+}
+
+/// LARGE_DB tenants get keyset pagination, virtualized tables and trigram-indexed search.
+enum ScaleTier {
+  STANDARD
+  LARGE_DB
+}
+
+enum AccountClientType {
+  CORPORATE
+  INDIVIDUAL
+}
+
+enum ContactRelationship {
+  CLIENT
+  LEAD
+  PARTNER
+  VENDOR
+  SPONSOR
+  MEDIA
+  ATTENDEE
+  AFFILIATE
+  STUDENT
+  OTHER
+}
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  QUALIFIED
+  UNQUALIFIED
+  CONVERTED
+}
+
+enum DealStatus {
+  OPEN
+  WON
+  LOST
+}
+
+enum ActivityType {
+  TASK
+  NOTE
+  CALL
+  MEETING
+  EMAIL
+  FOLLOW_UP
+  VISIT
+  CHECK_IN
+}
+
+enum ActivityStatus {
+  OPEN
+  DONE
+  CANCELLED
+}
+
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum PrCampaignStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+  COMPLETED
+  CANCELLED
+}
+
+enum PitchStatus {
+  DRAFT
+  SENT
+  FOLLOWED_UP
+  ACCEPTED
+  DECLINED
+}
+
+enum Sentiment {
+  POSITIVE
+  NEUTRAL
+  NEGATIVE
+}
+
+enum PrAssetType {
+  PRESS_KIT
+  PRESS_RELEASE
+  MEDIA_LINK
+  PHOTO
+  VIDEO
+}
+
+enum ContractType {
+  EMPLOYEE
+  PARTNER
+  VENDOR
+  SPONSOR
+}
+
+enum ContractStatus {
+  DRAFT
+  ACTIVE
+  SUSPENDED
+  TERMINATED
+  EXPIRED
+  RENEWED
+}
+
+enum GenericStatus {
+  PLANNED
+  ACTIVE
+  ON_HOLD
+  COMPLETED
+  CANCELLED
+}
+
+enum InvoiceStatus {
+  DRAFT
+  SENT
+  PAID
+  OVERDUE
+  VOID
+}
+
+enum AffiliateTier {
+  BRONZE
+  SILVER
+  GOLD
+  PLATINUM
+}
+
+enum CommissionStatus {
+  PENDING
+  APPROVED
+  PAID
+  REJECTED
+}
+
+enum WorkStatus {
+  TODO
+  IN_PROGRESS
+  IN_REVIEW
+  REVISION
+  APPROVED
+  DELIVERED
+}
+
+enum EventStatus {
+  PLANNING
+  CONFIRMED
+  LIVE
+  COMPLETED
+  CANCELLED
+}
+
+enum ChecklistPhase {
+  PRE_EVENT
+  EVENT_DAY
+  POST_EVENT
+}
+
+enum PartyStatus {
+  PROSPECT
+  CONFIRMED
+  PAID
+  CANCELLED
+}
+
+enum CustomFieldType {
+  TEXT
+  NUMBER
+  DATE
+  SELECT
+  BOOLEAN
+}
+
+enum ImportStatus {
+  VALIDATED
+  COMMITTED
+  FAILED
+}
+
+enum AccessEventType {
+  LOGIN
+  LOGIN_FAILED
+  LOGOUT
+  SESSION_ROTATED
+  PASSWORD_CHANGED
+  ACCESS_DENIED
+}
+
+// ───────────────────────── Identity & tenancy ─────────────────────────
+
+model Company {
+  id                String      @id @default(cuid())
+  slug              String      @unique
+  kind              CompanyKind @unique
+  name              String
+  nameAr            String
+  tagline           String
+  color             String      @default("#38bdf8")
+  /// Full registered name, e.g. "HIS Habib Institution Solutions".
+  legalName         String?
+  foundedYear       Int?
+  targetSegment     TargetSegment   @default(B2B_AND_B2C)
+  lifecycleStatus   LifecycleStatus @default(ACTIVE)
+  scaleTier         ScaleTier       @default(STANDARD)
+  launchDate        DateTime?
+  scope             String?
+  scopeAr           String?
+  /// Bumped by the seed when canonical company metadata changes, so existing databases are upgraded once.
+  profileRevision   Int             @default(0)
+  operationsPaused  Boolean     @default(false)
+  pausedReason      String?
+  pausedAt          DateTime?
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+
+  memberships       UserCompanyMembership[]
+  companyContacts   CompanyContact[]
+  pipelines         Pipeline[]
+  leads             Lead[]
+  deals             Deal[]
+  activities        Activity[]
+  customFields      CustomFieldDef[]
+  prCampaigns       PrCampaign[]
+  prMediaContacts   PrMediaContact[]
+  prPitches         PrPitch[]
+  prCoverage        PrCoverage[]
+  prAssets          PrAsset[]
+  contracts         Contract[]
+  accounts          Account[]
+  cohorts           Cohort[]
+  invoices          Invoice[]
+  affiliates        Affiliate[]
+  conversions       Conversion[]
+  commissions       Commission[]
+  briefs            CreativeBrief[]
+  deliverables      Deliverable[]
+  revisions         Revision[]
+  milestones        Milestone[]
+  events            Event[]
+  sponsors          EventSponsor[]
+  vendors           EventVendor[]
+  attendees         EventAttendee[]
+  checklistItems    ChecklistItem[]
+  campaigns         MarketingCampaign[]
+  retainers         Retainer[]
+  kpis              KpiRecord[]
+  auditLogs         AuditLog[]
+  importJobs        ImportJob[]
+}
+
+model User {
+  id                  String     @id @default(cuid())
+  email               String     @unique
+  name                String
+  nameAr              String?
+  passwordHash        String
+  systemRole          SystemRole @default(USER)
+  isSuspended         Boolean    @default(false)
+  suspendedReason     String?
+  mustResetPassword   Boolean    @default(false)
+  passwordChangedAt   DateTime   @default(now())
+  lastLoginAt         DateTime?
+  lastSeenAt          DateTime?
+  currentRoute        String?
+  currentCompanyId    String?
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
+  deletedAt           DateTime?
+
+  memberships         UserCompanyMembership[]
+  sessions            Session[]
+  accessEvents        AccessEvent[]
+  auditLogs           AuditLog[]           @relation("AuditActor")
+  contracts           Contract[]           @relation("ContractUser")
+}
+
+model UserCompanyMembership {
+  id                String   @id @default(cuid())
+  userId            String
+  companyId         String
+  role              Role
+  isSuspended       Boolean  @default(false)
+  pausedOperations  Boolean  @default(false)
+  canViewContracts  Boolean  @default(false)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  company           Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, companyId])
+  @@index([companyId])
+}
+
+model Session {
+  id          String    @id @default(cuid())
+  tokenHash   String    @unique
+  userId      String
+  createdAt   DateTime  @default(now())
+  rotatedAt   DateTime  @default(now())
+  expiresAt   DateTime
+  revokedAt   DateTime?
+  ip          String?
+  userAgent   String?
+
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model LoginAttempt {
+  id        String   @id @default(cuid())
+  key       String
+  success   Boolean
+  createdAt DateTime @default(now())
+
+  @@index([key, createdAt])
+}
+
+model AccessEvent {
+  id         String          @id @default(cuid())
+  userId     String?
+  email      String?
+  type       AccessEventType
+  companyId  String?
+  route      String?
+  ip         String?
+  detail     String?
+  createdAt  DateTime        @default(now())
+
+  user       User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([userId])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  companyId  String?
+  action     String
+  entity     String
+  entityId   String?
+  before     Json?
+  after      Json?
+  diff       Json?
+  ip         String?
+  createdAt  DateTime @default(now())
+
+  actor      User?    @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+  company    Company? @relation(fields: [companyId], references: [id], onDelete: SetNull)
+
+  @@index([companyId, createdAt])
+  @@index([entity, entityId])
+  @@index([createdAt])
+}
+
+model ImportJob {
+  id           String       @id @default(cuid())
+  companyId    String
+  userId       String
+  entity       String
+  fileName     String
+  totalRows    Int
+  successRows  Int
+  errorRows    Int
+  errors       Json?
+  status       ImportStatus
+  createdAt    DateTime     @default(now())
+
+  company      Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, createdAt])
+}
+
+// ───────────────────────── Shared contacts graph ─────────────────────────
+
+model Contact {
+  id            String    @id @default(cuid())
+  firstName     String
+  lastName      String?
+  fullNameAr    String?
+  email         String?
+  phone         String?
+  organization  String?
+  jobTitle      String?
+  city          String?
+  country       String?
+  tags          String[]  @default([])
+  createdById   String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  deletedAt     DateTime?
+
+  links         CompanyContact[]
+  leads         Lead[]
+  deals         Deal[]
+  activities    Activity[]
+
+  @@index([email])
+  @@index([phone])
+  @@index([firstName(ops: raw("gin_trgm_ops")), lastName(ops: raw("gin_trgm_ops"))], type: Gin)
+  @@index([organization(ops: raw("gin_trgm_ops"))], type: Gin)
+}
+
+model CompanyContact {
+  id            String              @id @default(cuid())
+  companyId     String
+  contactId     String
+  relationship  ContactRelationship @default(LEAD)
+  ownerId       String?
+  customFields  Json                @default("{}")
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+  deletedAt     DateTime?
+
+  company       Company             @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  contact       Contact             @relation(fields: [contactId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, contactId])
+  @@index([contactId])
+  @@index([companyId, deletedAt, createdAt])
+}
+
+model CustomFieldDef {
+  id         String          @id @default(cuid())
+  companyId  String
+  entity     String
+  key        String
+  label      String
+  type       CustomFieldType @default(TEXT)
+  options    String[]        @default([])
+  required   Boolean         @default(false)
+  order      Int             @default(0)
+  createdAt  DateTime        @default(now())
+
+  company    Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, entity, key])
+}
+
+// ───────────────────────── Pipelines / CRM ─────────────────────────
+
+model Pipeline {
+  id         String          @id @default(cuid())
+  companyId  String
+  name       String
+  isDefault  Boolean         @default(false)
+  createdAt  DateTime        @default(now())
+  deletedAt  DateTime?
+
+  company    Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  stages     PipelineStage[]
+  deals      Deal[]
+
+  @@index([companyId])
+}
+
+model PipelineStage {
+  id           String   @id @default(cuid())
+  pipelineId   String
+  name         String
+  order        Int
+  probability  Int      @default(0)
+  isWon        Boolean  @default(false)
+  isLost       Boolean  @default(false)
+  color        String   @default("#38bdf8")
+
+  pipeline     Pipeline @relation(fields: [pipelineId], references: [id], onDelete: Cascade)
+  deals        Deal[]
+
+  @@index([pipelineId])
+}
+
+model Lead {
+  id              String     @id @default(cuid())
+  companyId       String
+  contactId       String?
+  title           String
+  source          String?
+  segment         TargetSegment?
+  status          LeadStatus @default(NEW)
+  score           Int        @default(0)
+  ownerId         String?
+  customFields    Json       @default("{}")
+  convertedDealId String?
+  createdById     String?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+  deletedAt       DateTime?
+
+  company         Company    @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  contact         Contact?   @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  activities      Activity[]
+
+  @@index([companyId, status])
+  @@index([companyId, deletedAt, createdAt])
+  @@index([companyId, segment])
+  @@index([title(ops: raw("gin_trgm_ops"))], type: Gin)
+}
+
+model Deal {
+  id                 String        @id @default(cuid())
+  companyId          String
+  pipelineId         String
+  stageId            String
+  contactId          String?
+  accountId          String?
+  title              String
+  value              Decimal       @default(0) @db.Decimal(14, 2)
+  currency           String        @default("EGP")
+  expectedCloseDate  DateTime?
+  status             DealStatus    @default(OPEN)
+  ownerId            String?
+  customFields       Json          @default("{}")
+  isFrozen           Boolean       @default(false)
+  frozenAt           DateTime?
+  createdById        String?
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+  deletedAt          DateTime?
+
+  company            Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  pipeline           Pipeline      @relation(fields: [pipelineId], references: [id])
+  stage              PipelineStage @relation(fields: [stageId], references: [id])
+  contact            Contact?      @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  account            Account?      @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  activities         Activity[]
+  invoices           Invoice[]
+
+  @@index([companyId, stageId])
+  @@index([companyId, deletedAt, createdAt])
+  @@index([title(ops: raw("gin_trgm_ops"))], type: Gin)
+}
+
+model Activity {
+  id           String         @id @default(cuid())
+  companyId    String
+  type         ActivityType   @default(TASK)
+  subject      String
+  body         String?
+  dueAt        DateTime?
+  completedAt  DateTime?
+  status       ActivityStatus @default(OPEN)
+  contactId    String?
+  dealId       String?
+  leadId       String?
+  eventId      String?
+  assigneeId   String?
+  createdById  String?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  deletedAt    DateTime?
+
+  company      Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  contact      Contact?       @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  deal         Deal?          @relation(fields: [dealId], references: [id], onDelete: SetNull)
+  lead         Lead?          @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  event        Event?         @relation(fields: [eventId], references: [id], onDelete: SetNull)
+
+  @@index([companyId, status, dueAt])
+  @@index([contactId])
+}
+
+model Account {
+  id           String        @id @default(cuid())
+  companyId    String
+  name         String
+  nameAr       String?
+  industry     String?
+  website      String?
+  size         Int?
+  clientType   AccountClientType @default(CORPORATE)
+  contactId    String?
+  ownerId      String?
+  status       GenericStatus @default(ACTIVE)
+  createdById  String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  deletedAt    DateTime?
+
+  company      Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  deals        Deal[]
+  cohorts      Cohort[]
+  invoices     Invoice[]
+  briefs       CreativeBrief[]
+  campaigns    MarketingCampaign[]
+  retainers    Retainer[]
+
+  @@index([companyId])
+  @@index([companyId, deletedAt, createdAt])
+  @@index([companyId, clientType])
+  @@index([name(ops: raw("gin_trgm_ops"))], type: Gin)
+}
+
+// ───────────────────────── PR module (all companies) ─────────────────────────
+
+model PrCampaign {
+  id              String           @id @default(cuid())
+  companyId       String
+  name            String
+  objective       String?
+  status          PrCampaignStatus @default(DRAFT)
+  approvalStatus  ApprovalStatus   @default(PENDING)
+  approvedById    String?
+  approvedAt      DateTime?
+  startDate       DateTime?
+  endDate         DateTime?
+  budget          Decimal          @default(0) @db.Decimal(14, 2)
+  pressKitUrl     String?
+  ownerId         String?
+  isFrozen        Boolean          @default(false)
+  frozenAt        DateTime?
+  createdById     String?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  deletedAt       DateTime?
+
+  company         Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  pitches         PrPitch[]
+  coverage        PrCoverage[]
+  assets          PrAsset[]
+
+  @@index([companyId])
+}
+
+model PrMediaContact {
+  id           String    @id @default(cuid())
+  companyId    String
+  contactId    String?
+  name         String
+  outlet       String
+  beat         String?
+  email        String?
+  phone        String?
+  tier         Int       @default(2)
+  createdById  String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  deletedAt    DateTime?
+
+  company      Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  pitches      PrPitch[]
+  coverage     PrCoverage[]
+
+  @@index([companyId])
+}
+
+model PrPitch {
+  id              String         @id @default(cuid())
+  companyId       String
+  campaignId      String
+  mediaContactId  String
+  subject         String
+  body            String?
+  status          PitchStatus    @default(DRAFT)
+  approvalStatus  ApprovalStatus @default(PENDING)
+  sentAt          DateTime?
+  ownerId         String?
+  createdById     String?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  deletedAt       DateTime?
+
+  company         Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  campaign        PrCampaign     @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  mediaContact    PrMediaContact @relation(fields: [mediaContactId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+}
+
+model PrCoverage {
+  id              String          @id @default(cuid())
+  companyId       String
+  campaignId      String
+  mediaContactId  String?
+  outlet          String
+  headline        String
+  url             String?
+  publishedAt     DateTime?
+  reach           Int             @default(0)
+  sentiment       Sentiment       @default(NEUTRAL)
+  adValue         Decimal         @default(0) @db.Decimal(14, 2)
+  createdById     String?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  deletedAt       DateTime?
+
+  company         Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  campaign        PrCampaign      @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  mediaContact    PrMediaContact? @relation(fields: [mediaContactId], references: [id], onDelete: SetNull)
+
+  @@index([companyId])
+}
+
+model PrAsset {
+  id           String       @id @default(cuid())
+  companyId    String
+  campaignId   String?
+  title        String
+  type         PrAssetType  @default(PRESS_KIT)
+  url          String
+  createdById  String?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  deletedAt    DateTime?
+
+  company      Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  campaign     PrCampaign?  @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+
+  @@index([companyId])
+}
+
+// ───────────────────────── Contracts / HR / Partners ─────────────────────────
+
+model Contract {
+  id                 String         @id @default(cuid())
+  companyId          String
+  type               ContractType
+  title              String
+  partyName          String
+  userId             String?
+  contactId          String?
+  startDate          DateTime
+  endDate            DateTime?
+  renewalDate        DateTime?
+  terms              String
+  value              Decimal        @default(0) @db.Decimal(14, 2)
+  currency           String         @default("EGP")
+  status             ContractStatus @default(DRAFT)
+  documentUrl        String?
+  terminatedAt       DateTime?
+  terminationReason  String?
+  createdById        String?
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+  deletedAt          DateTime?
+
+  company            Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  user               User?          @relation("ContractUser", fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([companyId, status])
+  @@index([renewalDate])
+}
+
+// ───────────────────────── Plan B (offline B2B courses) ─────────────────────────
+
+model Cohort {
+  id           String        @id @default(cuid())
+  companyId    String
+  accountId    String?
+  name         String
+  course       String
+  startDate    DateTime
+  endDate      DateTime?
+  seats        Int           @default(20)
+  enrolled     Int           @default(0)
+  location     String?
+  trainer      String?
+  status       GenericStatus @default(PLANNED)
+  ownerId      String?
+  isFrozen     Boolean       @default(false)
+  frozenAt     DateTime?
+  createdById  String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  deletedAt    DateTime?
+
+  company      Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  account      Account?      @relation(fields: [accountId], references: [id], onDelete: SetNull)
+
+  @@index([companyId])
+  @@index([companyId, deletedAt, startDate])
+  @@index([name(ops: raw("gin_trgm_ops"))], type: Gin)
+}
+
+model Invoice {
+  id           String        @id @default(cuid())
+  companyId    String
+  accountId    String?
+  dealId       String?
+  number       String
+  issueDate    DateTime
+  dueDate      DateTime
+  amount       Decimal       @db.Decimal(14, 2)
+  currency     String        @default("EGP")
+  status       InvoiceStatus @default(DRAFT)
+  paidAt       DateTime?
+  createdById  String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  deletedAt    DateTime?
+
+  company      Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  account      Account?      @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  deal         Deal?         @relation(fields: [dealId], references: [id], onDelete: SetNull)
+
+  @@unique([companyId, number])
+  @@index([companyId, deletedAt, createdAt])
+  @@index([companyId, status])
+}
+
+// ───────────────────────── Lead Organization (online + network) ─────────────────────────
+
+model Affiliate {
+  id                 String        @id @default(cuid())
+  companyId          String
+  contactId          String?
+  name               String
+  code               String
+  email              String?
+  tier               AffiliateTier @default(BRONZE)
+  parentId           String?
+  commissionRate     Decimal       @default(10) @db.Decimal(5, 2)
+  status             GenericStatus @default(ACTIVE)
+  createdById        String?
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+  deletedAt          DateTime?
+
+  company            Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  parent             Affiliate?    @relation("AffiliateTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children           Affiliate[]   @relation("AffiliateTree")
+  conversions        Conversion[]
+  commissions        Commission[]
+
+  @@unique([companyId, code])
+}
+
+model Conversion {
+  id            String       @id @default(cuid())
+  companyId     String
+  affiliateId   String
+  customerName  String
+  customerEmail String?
+  course        String
+  amount        Decimal      @db.Decimal(14, 2)
+  currency      String       @default("EGP")
+  convertedAt   DateTime     @default(now())
+  createdById   String?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+  deletedAt     DateTime?
+
+  company       Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  affiliate     Affiliate    @relation(fields: [affiliateId], references: [id], onDelete: Cascade)
+  commissions   Commission[]
+
+  @@index([companyId])
+}
+
+model Commission {
+  id            String           @id @default(cuid())
+  companyId     String
+  affiliateId   String
+  conversionId  String?
+  level         Int              @default(1)
+  rate          Decimal          @db.Decimal(5, 2)
+  amount        Decimal          @db.Decimal(14, 2)
+  status        CommissionStatus @default(PENDING)
+  paidAt        DateTime?
+  createdById   String?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+  deletedAt     DateTime?
+
+  company       Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  affiliate     Affiliate        @relation(fields: [affiliateId], references: [id], onDelete: Cascade)
+  conversion    Conversion?      @relation(fields: [conversionId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+}
+
+// ───────────────────────── Pixel Studio (creative) ─────────────────────────
+
+model CreativeBrief {
+  id           String        @id @default(cuid())
+  companyId    String
+  accountId    String?
+  title        String
+  description  String?
+  dueDate      DateTime?
+  budget       Decimal       @default(0) @db.Decimal(14, 2)
+  status       WorkStatus    @default(TODO)
+  ownerId      String?
+  isFrozen     Boolean       @default(false)
+  frozenAt     DateTime?
+  createdById  String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  deletedAt    DateTime?
+
+  company      Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  account      Account?      @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  deliverables Deliverable[]
+  milestones   Milestone[]
+
+  @@index([companyId])
+}
+
+model Deliverable {
+  id             String        @id @default(cuid())
+  companyId      String
+  briefId        String
+  title          String
+  format         String?
+  status         WorkStatus    @default(TODO)
+  revisionCount  Int           @default(0)
+  url            String?
+  dueDate        DateTime?
+  assigneeId     String?
+  createdById    String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  deletedAt      DateTime?
+
+  company        Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  brief          CreativeBrief @relation(fields: [briefId], references: [id], onDelete: Cascade)
+  revisions      Revision[]
+
+  @@index([companyId])
+}
+
+model Revision {
+  id             String      @id @default(cuid())
+  companyId      String
+  deliverableId  String
+  version        Int
+  notes          String
+  requestedBy    String?
+  createdById    String?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+  deletedAt      DateTime?
+
+  company        Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  deliverable    Deliverable @relation(fields: [deliverableId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+}
+
+model Milestone {
+  id           String        @id @default(cuid())
+  companyId    String
+  briefId      String
+  title        String
+  dueDate      DateTime?
+  amount       Decimal       @default(0) @db.Decimal(14, 2)
+  status       GenericStatus @default(PLANNED)
+  createdById  String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  deletedAt    DateTime?
+
+  company      Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  brief        CreativeBrief @relation(fields: [briefId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+}
+
+// ───────────────────────── Lead Events ─────────────────────────
+
+model Event {
+  id           String          @id @default(cuid())
+  companyId    String
+  name         String
+  venue        String?
+  city         String?
+  startDate    DateTime
+  endDate      DateTime?
+  capacity     Int             @default(100)
+  budget       Decimal         @default(0) @db.Decimal(14, 2)
+  status       EventStatus     @default(PLANNING)
+  ownerId      String?
+  isFrozen     Boolean         @default(false)
+  frozenAt     DateTime?
+  createdById  String?
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+  deletedAt    DateTime?
+
+  company      Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  sponsors     EventSponsor[]
+  vendors      EventVendor[]
+  attendees    EventAttendee[]
+  checklist    ChecklistItem[]
+  activities   Activity[]
+
+  @@index([companyId])
+}
+
+model EventSponsor {
+  id           String      @id @default(cuid())
+  companyId    String
+  eventId      String
+  contactId    String?
+  name         String
+  tier         String      @default("Gold")
+  amount       Decimal     @default(0) @db.Decimal(14, 2)
+  status       PartyStatus @default(PROSPECT)
+  createdById  String?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+  deletedAt    DateTime?
+
+  company      Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  event        Event       @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+}
+
+model EventVendor {
+  id           String      @id @default(cuid())
+  companyId    String
+  eventId      String
+  name         String
+  service      String
+  cost         Decimal     @default(0) @db.Decimal(14, 2)
+  status       PartyStatus @default(PROSPECT)
+  createdById  String?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+  deletedAt    DateTime?
+
+  company      Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  event        Event       @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+}
+
+model EventAttendee {
+  id           String    @id @default(cuid())
+  companyId    String
+  eventId      String
+  contactId    String?
+  name         String
+  email        String?
+  phone        String?
+  ticketType   String    @default("Standard")
+  checkedInAt  DateTime?
+  createdById  String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  deletedAt    DateTime?
+
+  company      Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  event        Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, eventId])
+}
+
+model ChecklistItem {
+  id           String         @id @default(cuid())
+  companyId    String
+  eventId      String
+  title        String
+  phase        ChecklistPhase @default(PRE_EVENT)
+  assigneeId   String?
+  dueAt        DateTime?
+  done         Boolean        @default(false)
+  doneAt       DateTime?
+  createdById  String?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  deletedAt    DateTime?
+
+  company      Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  event        Event          @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, eventId])
+}
+
+// ───────────────────────── Vibes (marketing agency) ─────────────────────────
+
+model MarketingCampaign {
+  id           String        @id @default(cuid())
+  companyId    String
+  accountId    String
+  name         String
+  channel      String
+  budget       Decimal       @default(0) @db.Decimal(14, 2)
+  spend        Decimal       @default(0) @db.Decimal(14, 2)
+  revenue      Decimal       @default(0) @db.Decimal(14, 2)
+  startDate    DateTime?
+  endDate      DateTime?
+  status       GenericStatus @default(PLANNED)
+  ownerId      String?
+  isFrozen     Boolean       @default(false)
+  frozenAt     DateTime?
+  createdById  String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  deletedAt    DateTime?
+
+  company      Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  account      Account       @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  kpis         KpiRecord[]
+
+  @@index([companyId])
+}
+
+model Retainer {
+  id           String        @id @default(cuid())
+  companyId    String
+  accountId    String
+  title        String
+  monthlyFee   Decimal       @db.Decimal(14, 2)
+  currency     String        @default("EGP")
+  startDate    DateTime
+  endDate      DateTime?
+  billingDay   Int           @default(1)
+  status       GenericStatus @default(ACTIVE)
+  createdById  String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  deletedAt    DateTime?
+
+  company      Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  account      Account       @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+}
+
+model KpiRecord {
+  id           String            @id @default(cuid())
+  companyId    String
+  campaignId   String
+  metric       String
+  period       String
+  target       Decimal           @db.Decimal(14, 2)
+  actual       Decimal           @default(0) @db.Decimal(14, 2)
+  createdById  String?
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+  deletedAt    DateTime?
+
+  company      Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  campaign     MarketingCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+}
