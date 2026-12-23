@@ -92,7 +92,8 @@ export function fieldSchema(f: FieldDef): ZodTypeAny {
       base = z.string().min(1).max(64);
       break;
   }
-  return f.required ? z.preprocess((v) => (typeof v === "string" ? v.trim() : v), base) : opt(base);
+  // Required: trim, and treat a blank value as missing so "" or "   " cannot satisfy a required field.
+  return f.required ? z.preprocess((v) => (typeof v === "string" ? (v.trim() === "" ? undefined : v.trim()) : v), base) : opt(base);
 }
 
 /** Case/spacing-insensitive match of a value against enum options ("in progress" -> IN_PROGRESS). */

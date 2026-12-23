@@ -48,11 +48,11 @@ describe("allowlist and self-service sign-up", () => {
     const inv = await db.accessInvite.findFirstOrThrow({ where: { email: "revoked.person@example.com" } });
     await revokeInvite(admin, inv.id);
     await expectStatus(revokeInvite(admin, inv.id), 400);
-    await expectStatus(signup({ email: "revoked.person@example.com", name: "R", password: NEW_PW, confirm: NEW_PW }, meta()), 403);
+    await expectStatus(signup({ email: "revoked.person@example.com", name: "Revoked Person", password: NEW_PW, confirm: NEW_PW }, meta()), 403);
 
     await grantAccess(admin, { email: "expired.person@example.com", role: "VIEWER", expiresInDays: 1 });
     await db.accessInvite.updateMany({ where: { email: "expired.person@example.com" }, data: { expiresAt: new Date(Date.now() - 1000) } });
-    await expectStatus(signup({ email: "expired.person@example.com", name: "E", password: NEW_PW, confirm: NEW_PW }, meta()), 403);
+    await expectStatus(signup({ email: "expired.person@example.com", name: "Expired Person", password: NEW_PW, confirm: NEW_PW }, meta()), 403);
   });
 
   it("an existing account gets the membership immediately", async () => {

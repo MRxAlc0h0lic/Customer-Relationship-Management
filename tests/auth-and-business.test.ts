@@ -83,7 +83,9 @@ describe("authentication & sessions", () => {
 
 describe("business rules", () => {
   it("a conversion generates multi-level referral commissions", async () => {
-    const c = await ctx(u("sales", "lead-organization"), "lead-organization");
+    // Conversions are "ops" records: SALES may read them but only admins, leaders and organizers create them.
+    await expectStatus(createRecord(await ctx(u("sales", "lead-organization"), "lead-organization"), "conversions", { customerName: "X", affiliateId: "seed_aff_3", course: "Python", amount: 1 }), 403);
+    const c = await ctx(u("leader", "lead-organization"), "lead-organization");
     // seed_aff_3 (10%) -> upline seed_aff_2 (5%) -> seed_aff_1 (2%)
     const conv = await createRecord(c, "conversions", { customerName: "Test Buyer", affiliateId: "seed_aff_3", course: "Python", amount: 1000 });
     const comms = await db.commission.findMany({ where: { conversionId: conv.id as string }, orderBy: { level: "asc" } });
