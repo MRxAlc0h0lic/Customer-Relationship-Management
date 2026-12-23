@@ -78,6 +78,24 @@ All seeded accounts use the password in `SEED_PASSWORD` (default `ControlTower#2
 - **Contract links:** only people who can read contracts in that company can link a task to a contract. Everyone else sees the link as 🔒, never the contract's title.
 - These came in the additive migration `task_priority_contract_link`: two nullable columns plus indexes.
 
+### Attendance (fingerprint clock-in / clock-out)
+
+Each workspace has an **Attendance / البصمة والحضور** page (`/c/<company>/attendance`).
+- **Enroll Fingerprint:** registers a WebAuthn platform credential (fingerprint, Face ID or Windows Hello) with `@simplewebauthn`. Only the public key is stored, in `attendance_credentials`.
+- **Clock in / out with the fingerprint:** checks a fresh WebAuthn assertion (user verification required, signature counter updated), then records the shift in `attendance_logs` with method `PASSKEY_BIOMETRIC`.
+- **Fallback for devices without a sensor:** clock in from the signed-in device. The log is tagged `DEVICE_PIN` and stores a device-fingerprint hash, IP, user agent and, optionally, location.
+- **Rules:**
+  - One open shift per person per company. A second clock-in before clocking out is refused; this is serialised with a database advisory lock.
+  - Clock-out stores `duration_minutes`.
+  - A clock-in after `work_start_time` + `grace_minutes` (business time zone) is `LATE`.
+  - Per company, `require_biometric` refuses the fallback, and `allowed_geo_radius_m` with an office location requires a position inside the radius.
+- **Who sees what:**
+  - Everyone sees their own shift timer and last 30 days.
+  - Company admins also get the daily board, CSV export (`/api/c/<company>/attendance/export?from=&to=`) and the rules form.
+  - Founders get the **Attendance monitor** in the Control Tower: live present, on-shift, late and absent counts for all six companies, the verification method, and controls to adjust a shift or add a manual entry (marked `MANUAL_OVERRIDE`).
+- **Audit:** `audit_logs` records `attendance_enroll`, `attendance_unenroll`, `clock_in`, `clock_out`, `attendance_rules`, `attendance_override`, `attendance_manual_entry` and CSV `export`.
+- **Fingerprints are tied to the site address.** WebAuthn needs HTTPS or `localhost`. A fingerprint enrolled on `localhost` or one preview URL must be enrolled again on the production domain.
+
 ### Lists and record drawer
 
 - **Quick filters:** lists of leads, contacts, accounts, deals and other modules have chips for "My records" and each status.

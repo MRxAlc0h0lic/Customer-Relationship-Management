@@ -24,6 +24,7 @@ export default async function CompanyLayout({ children, params }: { children: Re
     ...(crm("accounts") ? [{ href: `${base}/m/accounts`, label: resLabel("accounts"), icon: "▣" }] : []),
     { href: `${base}/pipeline`, label: t("ws.pipeline"), icon: "◆" },
     { href: `${base}/tasks`, label: t("ws.activities"), section: t("nav.g.work"), icon: "☑" },
+    { href: `${base}/attendance`, label: t("att.nav"), icon: "☝" },
     { href: `${base}/pr`, label: t("ws.pr"), icon: "✦" },
     ...meta.modules
       .filter((m) => m !== "accounts" && can(s, RESOURCES[m].group, "read"))

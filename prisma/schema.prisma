@@ -277,6 +277,15 @@ model Company {
   /// Bumped by the seed when canonical company metadata changes, so existing databases are upgraded once.
   profileRevision  Int             @default(0)
   operationsPaused Boolean         @default(false)
+  /// Attendance rules (per company): shift start "HH:MM" in the business time zone, minutes of grace
+  /// before a clock-in counts as late, whether the non-biometric fallback is refused, and an optional
+  /// geofence (radius in metres around officeLat/officeLng).
+  workStartTime     String  @default("09:00") @map("work_start_time")
+  graceMinutes      Int     @default(15) @map("grace_minutes")
+  requireBiometric  Boolean @default(false) @map("require_biometric")
+  allowedGeoRadiusM Int?    @map("allowed_geo_radius_m")
+  officeLat         Float?  @map("office_lat")
+  officeLng         Float?  @map("office_lng")
   pausedReason     String?
   pausedAt         DateTime?
   createdAt        DateTime        @default(now())
@@ -316,6 +325,7 @@ model Company {
   kpis            KpiRecord[]
   auditLogs       AuditLog[]
   importJobs      ImportJob[]
+  attendanceLogs  AttendanceLog[]
 }
 
 model User {
@@ -342,6 +352,9 @@ model User {
   accessEvents AccessEvent[]
   auditLogs    AuditLog[]              @relation("AuditActor")
   contracts    Contract[]              @relation("ContractUser")
+
+  attendanceCredentials AttendanceCredential[]
+  attendanceLogs        AttendanceLog[]
 }
 
 model UserCompanyMembership {
@@ -1239,4 +1252,84 @@ model KpiRecord {
   campaign MarketingCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
 
   @@index([companyId])
+}
+
+// ───────────── Attendance (biometric clock-in / clock-out) ─────────────
+
+enum AttendanceMethod {
+  PASSKEY_BIOMETRIC
+  DEVICE_PIN
+}
+
+enum AttendanceStatus {
+  ON_TIME
+  LATE
+  CHECKED_OUT
+  MANUAL_OVERRIDE
+}
+
+/// A WebAuthn platform credential (fingerprint / Face ID / Windows Hello) enrolled by a user.
+model AttendanceCredential {
+  id           String    @id @default(cuid())
+  userId       String    @map("user_id")
+  /// base64url credential id as returned by the authenticator
+  credentialId String    @unique @map("credential_id")
+  publicKey    Bytes     @map("public_key")
+  deviceName   String    @map("device_name")
+  counter      BigInt    @default(0)
+  transports   String[]  @default([])
+  createdAt    DateTime  @default(now()) @map("created_at")
+  lastUsedAt   DateTime? @map("last_used_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("attendance_credentials")
+}
+
+/// One shift: clock-in, then clock-out. At most one open shift per user and company (enforced in the service).
+model AttendanceLog {
+  id              String            @id @default(cuid())
+  companyId       String            @map("company_id")
+  userId          String            @map("user_id")
+  /// Business date of the clock-in (in the business time zone)
+  date            DateTime          @db.Date
+  clockInAt       DateTime          @map("clock_in_at")
+  clockOutAt      DateTime?         @map("clock_out_at")
+  durationMinutes Int?              @map("duration_minutes")
+  method          AttendanceMethod
+  clockOutMethod  AttendanceMethod? @map("clock_out_method")
+  /// AttendanceCredential.id used for a biometric clock-in
+  credentialRef   String?           @map("credential_ref")
+  /// Hash of the browser's device fingerprint (fallback method)
+  deviceHash      String?           @map("device_hash")
+  ipAddress       String?           @map("ip_address")
+  userAgent       String?           @map("user_agent")
+  geoLat          Float?            @map("geo_lat")
+  geoLng          Float?            @map("geo_lng")
+  status          AttendanceStatus
+  lateMinutes     Int               @default(0) @map("late_minutes")
+  notes           String?
+  createdAt       DateTime          @default(now()) @map("created_at")
+  updatedAt       DateTime          @updatedAt @map("updated_at")
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, date])
+  @@index([userId, companyId, clockOutAt])
+  @@map("attendance_logs")
+}
+
+/// Single-use WebAuthn challenges (5 minute lifetime).
+model AttendanceChallenge {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  purpose   String
+  challenge String
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([userId, purpose])
+  @@map("attendance_challenges")
 }
