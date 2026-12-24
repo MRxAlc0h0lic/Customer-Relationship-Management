@@ -118,6 +118,7 @@ function Notifications({ auditHref }: { auditHref: string | null }) {
             <span className="text-slate-400">{counts?.today ?? "·"}</span>
           </Link>
           <Link href="/tasks" className="menu-item" role="menuitem" onClick={() => setOpen(false)}>{t("task.myTasks")}</Link>
+          <Link href="/attendance" className="menu-item" role="menuitem" onClick={() => setOpen(false)}>☝ {t("att.globalTitle")}</Link>
           {auditHref && (
             <Link href={auditHref} className="menu-item border-t border-ink-700" role="menuitem" onClick={() => setOpen(false)}>{t("notif.audit")}</Link>
           )}
@@ -177,6 +178,8 @@ export function TopBar({
         ? { title: t("tower.title"), pill: t("ctx.tower"), color: undefined }
         : pathname.startsWith("/tasks")
           ? { title: t("task.myTasks"), pill: t("task.allWorkspaces"), color: undefined }
+          : pathname.startsWith("/attendance")
+            ? { title: t("att.globalTitle"), pill: t("task.allWorkspaces"), color: undefined }
           : { title: t("ctx.launcher"), pill: t("launcher.pill"), color: undefined });
   const isAdminHere = active && (active.role === "FOUNDER_ADMIN" || active.role === "COMPANY_ADMIN");
   const auditHref = isAdminHere ? `/c/${active!.slug}/audit` : user?.isFounder ? "/control-tower/audit" : null;

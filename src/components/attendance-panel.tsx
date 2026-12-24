@@ -8,10 +8,17 @@ import { Badge, Empty, ErrorNote, Stat } from "./ui";
 
 type Method = "PASSKEY_BIOMETRIC" | "DEVICE_PIN";
 type Status = "ON_TIME" | "LATE" | "CHECKED_OUT" | "MANUAL_OVERRIDE";
+export interface Tag {
+  id: string;
+  slug: string;
+  name: string;
+  color: string;
+}
 export interface Log {
   id: string;
   userId: string;
   user?: { name: string; nameAr: string | null; email: string };
+  company: Tag | null;
   date: string;
   clockInAt: string;
   clockOutAt: string | null;
@@ -36,11 +43,13 @@ interface Mine {
   open: Log | null;
   history: Log[];
   credentials: { id: string; deviceName: string; createdAt: string; lastUsedAt: string | null }[];
-  rules: Rules;
+  /** Workspace the page was opened from (default tag), null on the global page. */
+  current: string | null;
+  companies: (Tag & { paused: boolean; rules: Rules })[];
   today: string;
 }
 export interface BoardRow {
-  user: { id: string; name: string; nameAr: string | null; email: string; role: string };
+  user: { id: string; name: string; nameAr: string | null; email: string; role: string; companyIds?: string[] };
   status: "ON_SHIFT" | "DONE" | "ABSENT";
   late: boolean;
   lateMinutes: number;
@@ -49,7 +58,19 @@ export interface BoardRow {
   totalMinutes: number;
   method: Method | null;
   overridden: boolean;
+  workingAt: Tag | null;
   logs: Log[];
+}
+
+export function CompanyTag({ tag }: { tag: Tag | null }) {
+  const { t } = usePrefs();
+  if (!tag) return <span className="text-xs text-slate-500">{t("att.noCompany")}</span>;
+  return (
+    <span className="inline-flex items-center gap-1.5 text-xs text-slate-200">
+      <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: tag.color }} aria-hidden />
+      {tag.name}
+    </span>
+  );
 }
 export interface Counts {
   members: number;
@@ -141,10 +162,14 @@ function position(timeoutMs: number): Promise<{ lat: number; lng: number } | nul
 
 // ───────────── panel ─────────────
 
-export function AttendancePanel({ company, isAdmin, canClock }: { company: string; isAdmin: boolean; canClock: boolean }) {
+/**
+ * The person's attendance. The same record whichever workspace it is opened from (`company`), or the
+ * global page (no `company`): one fingerprint set, one open shift, tagged with a company.
+ */
+export function AttendancePanel({ company, isAdmin = false }: { company?: string; isAdmin?: boolean }) {
   const { t } = usePrefs();
   const f = useAttFormat();
-  const base = `/api/c/${company}/attendance`;
+  const base = company ? `/api/c/${company}/attendance` : "/api/attendance";
   const [data, setData] = useState<Mine | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -153,10 +178,14 @@ export function AttendancePanel({ company, isAdmin, canClock }: { company: strin
   const [support, setSupport] = useState<{ webauthn: boolean; platform: boolean } | null>(null);
   const [enrolName, setEnrolName] = useState<string | null>(null);
   const [shareGeo, setShareGeo] = useState(false);
+  /** Company slug a clock-in is tagged with ("" = none). */
+  const [tag, setTag] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
-      setData(await apiFetch<Mine>(base));
+      const d = await apiFetch<Mine>(base);
+      setData(d);
+      setTag((cur) => cur ?? d.current ?? (d.companies.length === 1 ? d.companies[0].slug : ""));
     } catch (e) {
       setError((e as Error).message);
     }
@@ -212,8 +241,7 @@ export function AttendancePanel({ company, isAdmin, canClock }: { company: strin
 
   const doClock = (action: "in" | "out", method: Method) =>
     run(async () => {
-      const rules = data!.rules;
-      const geofenced = !!(rules.allowedGeoRadiusM && rules.officeLat != null && rules.officeLng != null);
+      const geofenced = !!(rules?.allowedGeoRadiusM && rules.officeLat != null && rules.officeLng != null);
       const geo = geofenced || shareGeo ? await position(geofenced ? 10_000 : 4_000) : null;
       if (geofenced && !geo) throw new Error(t("att.geoRequired"));
       let response: unknown;
@@ -221,17 +249,25 @@ export function AttendancePanel({ company, isAdmin, canClock }: { company: strin
         const options = await apiFetch<Parameters<typeof startAuthentication>[0]["optionsJSON"]>(`${base}/webauthn/authenticate`, { method: "POST", json: {} });
         response = await startAuthentication({ optionsJSON: options });
       }
-      await apiFetch(`${base}/clock`, { method: "POST", json: { action, method, response, deviceId: deviceId(), geo } });
+      await apiFetch(`${base}/clock`, { method: "POST", json: { action, method, response, deviceId: deviceId(), geo, ...(action === "in" ? { company: tag || null } : {}) } });
       setNotice(action === "in" ? t("att.clockedIn") : t("att.clockedOut"));
       await load();
     });
 
+  const companyOf = (slug: string | null | undefined) => data?.companies.find((c) => c.slug === slug) ?? null;
+  // Rules shown and applied: the open shift's company, else the company a clock-in would be tagged with.
+  const ruleCompany = data?.open ? (data.open.company ? companyOf(data.open.company.slug) : null) : companyOf(tag);
+  const rules: Rules | null = ruleCompany?.rules ?? null;
+
   if (!data) return error ? <ErrorNote error={error} /> : <div className="panel p-6 text-sm text-slate-400">{t("att.loading")}</div>;
 
-  const { open, rules, credentials } = data;
+  const { open, credentials } = data;
   const enrolled = credentials.length > 0;
   const bioReady = !!support?.webauthn && enrolled;
-  const fallbackAllowed = !rules.requireBiometric;
+  const fallbackAllowed = !rules?.requireBiometric;
+  // Pausing is per company: it blocks clock-ins tagged there; clocking out is always possible.
+  const tagPaused = !open && !!ruleCompany?.paused;
+  const canClock = !tagPaused;
   const todayLogs = data.history.filter((l) => l.date === data.today);
   const todayMinutes = todayLogs.reduce((n, l) => n + (l.durationMinutes ?? 0), 0) + (open ? Math.floor((now - new Date(open.clockInAt).getTime()) / 60000) : 0);
 
@@ -249,14 +285,27 @@ export function AttendancePanel({ company, isAdmin, canClock }: { company: strin
             </div>
             <p className="mt-2 text-sm text-slate-400">
               {open
-                ? t("att.since", { time: f.time(open.clockInAt) }) + (open.lateMinutes ? ` · ${t("att.lateBy", { n: open.lateMinutes })}` : "")
-                : t("att.startsAt", { time: rules.workStartTime, grace: rules.graceMinutes })}
+                ? t("att.since", { time: f.time(open.clockInAt) }) + (open.company ? ` ${t("att.atCompany", { name: open.company.name })}` : "") + (open.lateMinutes ? ` · ${t("att.lateBy", { n: open.lateMinutes })}` : "")
+                : rules
+                  ? t("att.startsAt", { time: rules.workStartTime, grace: rules.graceMinutes })
+                  : t("att.notClockedIn")}
               {" · "}
               {t("att.todayTotal", { d: f.dur(todayMinutes) })}
             </p>
+            {!open && data.companies.length > 0 && (
+              <label className="mt-3 flex max-w-sm items-center gap-2 text-sm">
+                <span className="shrink-0 text-slate-400">{t("att.workingFrom")}</span>
+                <select className="input !py-1.5" value={tag ?? ""} onChange={(e) => setTag(e.target.value)} disabled={busy}>
+                  <option value="">{t("att.noCompany")}</option>
+                  {data.companies.map((c) => (
+                    <option key={c.slug} value={c.slug}>{c.name}</option>
+                  ))}
+                </select>
+              </label>
+            )}
             <div className="mt-2 flex flex-wrap gap-1.5 text-[11px]">
-              {rules.requireBiometric && <Badge tone="sky">{t("att.r.bioOnly")}</Badge>}
-              {rules.allowedGeoRadiusM && rules.officeLat != null && <Badge tone="sky">{t("att.r.geo", { m: rules.allowedGeoRadiusM })}</Badge>}
+              {rules?.requireBiometric && <Badge tone="sky">{t("att.r.bioOnly")}</Badge>}
+              {rules?.allowedGeoRadiusM && rules.officeLat != null && <Badge tone="sky">{t("att.r.geo", { m: rules.allowedGeoRadiusM })}</Badge>}
               {support && !support.webauthn && <Badge tone="amber">{t("att.noWebauthn")}</Badge>}
               {support?.webauthn && !support.platform && <Badge tone="amber">{t("att.noSensor")}</Badge>}
             </div>
@@ -291,8 +340,8 @@ export function AttendancePanel({ company, isAdmin, canClock }: { company: strin
               </>
             )}
             {canClock && !bioReady && !fallbackAllowed && <p className="text-xs text-amber-300">{t("att.enrolFirst")}</p>}
-            {!canClock && <p className="text-xs text-amber-300">{t("att.paused")}</p>}
-            {!rules.allowedGeoRadiusM && (
+            {!canClock && <p className="text-xs text-amber-300">{t("att.pausedHere", { name: ruleCompany?.name ?? "" })}</p>}
+            {!rules?.allowedGeoRadiusM && (
               <label className="flex items-center gap-2 text-xs text-slate-400">
                 <input
                   type="checkbox"
@@ -311,6 +360,7 @@ export function AttendancePanel({ company, isAdmin, canClock }: { company: strin
             )}
           </div>
         </div>
+        <div className="border-t border-ink-700 px-5 py-2 text-[11px] text-slate-500">{t("att.globalNote")}</div>
         {(error || notice) && (
           <div className="border-t border-ink-700 px-5 py-3 text-sm" role="status">
             {error ? <span className="text-rose-300">{error}</span> : <span className="text-emerald-300">{notice}</span>}
@@ -374,6 +424,7 @@ export function AttendancePanel({ company, isAdmin, canClock }: { company: strin
             <thead>
               <tr>
                 <th>{t("att.c.date")}</th>
+                <th>{t("att.c.company")}</th>
                 <th>{t("att.c.in")}</th>
                 <th>{t("att.c.out")}</th>
                 <th>{t("att.c.duration")}</th>
@@ -385,6 +436,7 @@ export function AttendancePanel({ company, isAdmin, canClock }: { company: strin
               {data.history.map((l) => (
                 <tr key={l.id}>
                   <td>{f.day(l.date)}</td>
+                  <td><CompanyTag tag={l.company} /></td>
                   <td className="font-mono">{f.time(l.clockInAt)}</td>
                   <td className="font-mono">{f.time(l.clockOutAt)}</td>
                   <td className="font-mono">{f.dur(l.durationMinutes)}</td>
@@ -397,7 +449,7 @@ export function AttendancePanel({ company, isAdmin, canClock }: { company: strin
         )}
       </section>
 
-      {isAdmin && <AdminBoard company={company} rules={rules} today={data.today} onRules={load} />}
+      {isAdmin && company && companyOf(company) && <AdminBoard company={company} rules={companyOf(company)!.rules} today={data.today} onRules={load} />}
     </div>
   );
 }
@@ -446,6 +498,7 @@ function AdminBoard({ company, rules, today, onRules }: { company: string; rules
                 <tr>
                   <th>{t("att.c.employee")}</th>
                   <th>{t("att.c.status")}</th>
+                  <th>{t("att.c.where")}</th>
                   <th>{t("att.c.in")}</th>
                   <th>{t("att.c.out")}</th>
                   <th>{t("att.c.total")}</th>
@@ -460,6 +513,7 @@ function AdminBoard({ company, rules, today, onRules }: { company: string; rules
                       <div className="text-[11px] text-slate-500">{r.user.email}</div>
                     </td>
                     <td><StatusPill status={r.status} late={r.late} />{r.overridden && <span className="ms-1"><Badge tone="violet">{t("att.s.override")}</Badge></span>}</td>
+                    <td>{r.status === "ABSENT" ? <span className="text-slate-500">—</span> : <CompanyTag tag={r.workingAt} />}</td>
                     <td className="font-mono">{f.time(r.firstIn)}{r.lateMinutes > 0 && <span className="ms-1 text-[11px] text-amber-300">+{r.lateMinutes}′</span>}</td>
                     <td className="font-mono">{f.time(r.lastOut)}</td>
                     <td className="font-mono">{r.firstIn ? f.dur(r.totalMinutes) : "—"}</td>

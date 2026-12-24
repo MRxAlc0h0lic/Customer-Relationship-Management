@@ -80,20 +80,22 @@ All seeded accounts use the password in `SEED_PASSWORD` (default `ControlTower#2
 
 ### Attendance (fingerprint clock-in / clock-out)
 
-Each workspace has an **Attendance / البصمة والحضور** page (`/c/<company>/attendance`).
-- **Enroll Fingerprint:** registers a WebAuthn platform credential (fingerprint, Face ID or Windows Hello) with `@simplewebauthn`. Only the public key is stored, in `attendance_credentials`.
+Attendance is **one global system for all six companies**. Each person has one set of enrolled fingerprints and one attendance record; the company is an optional tag on a shift.
+- **Where:** `/attendance` (My attendance, from the bell menu) and the **Attendance / البصمة والحضور** page in every workspace (`/c/<company>/attendance`). Both show the same shift and history.
+- **Enroll Fingerprint:** registers a WebAuthn platform credential (fingerprint, Face ID or Windows Hello) with `@simplewebauthn`, once per device for all companies. Only the public key is stored, in `attendance_credentials`.
 - **Clock in / out with the fingerprint:** checks a fresh WebAuthn assertion (user verification required, signature counter updated), then records the shift in `attendance_logs` with method `PASSKEY_BIOMETRIC`.
 - **Fallback for devices without a sensor:** clock in from the signed-in device. The log is tagged `DEVICE_PIN` and stores a device-fingerprint hash, IP, user agent and, optionally, location.
+- **Company tag:** "Working from" picks the company a clock-in is tagged with (`attendance_logs.company_id`, nullable). It defaults to the workspace the page was opened from; "No specific company" leaves it empty.
 - **Rules:**
-  - One open shift per person per company. A second clock-in before clocking out is refused; this is serialised with a database advisory lock.
-  - Clock-out stores `duration_minutes`.
-  - A clock-in after `work_start_time` + `grace_minutes` (business time zone) is `LATE`.
-  - Per company, `require_biometric` refuses the fallback, and `allowed_geo_radius_m` with an office location requires a position inside the radius.
+  - **One open shift per person across all companies.** A second clock-in, from any workspace, is refused until the person clocks out. This is serialised with a per-user transaction-scoped advisory lock, which also works through Supabase's transaction pooler.
+  - Clock-out stores `duration_minutes` and closes the shift wherever it was started.
+  - The tagged company's rules apply: a clock-in after `work_start_time` + `grace_minutes` (business time zone) is `LATE`; `require_biometric` refuses the fallback; `allowed_geo_radius_m` with an office location requires a position inside the radius. Clock-out uses the rules of the shift being closed. An untagged shift has no lateness rule.
+  - A founder pause on a company blocks clock-ins tagged with it; clocking out is always allowed.
 - **Who sees what:**
-  - Everyone sees their own shift timer and last 30 days.
-  - Company admins also get the daily board, CSV export (`/api/c/<company>/attendance/export?from=&to=`) and the rules form.
-  - Founders get the **Attendance monitor** in the Control Tower: live present, on-shift, late and absent counts for all six companies, the verification method, and controls to adjust a shift or add a manual entry (marked `MANUAL_OVERRIDE`).
-- **Audit:** `audit_logs` records `attendance_enroll`, `attendance_unenroll`, `clock_in`, `clock_out`, `attendance_rules`, `attendance_override`, `attendance_manual_entry` and CSV `export`.
+  - Everyone sees their own shift timer and last 30 days, with the company of each shift.
+  - Company admins get the daily board of their members (wherever each shift is tagged, shown in a "Working at" column), CSV export (`/api/c/<company>/attendance/export?from=&to=`, with a `company` column) and the company's rules form.
+  - Founders get the **Attendance monitor** in the Control Tower: each person once with where they work, group totals, a per-company breakdown (members present, working there now, shifts tagged there), and controls to adjust a shift or add a manual entry (optionally tagged, marked `MANUAL_OVERRIDE`).
+- **Audit:** `audit_logs` records `attendance_enroll`, `attendance_unenroll`, `clock_in`, `clock_out`, `attendance_rules`, `attendance_override`, `attendance_manual_entry` and CSV `export`, with the shift's company when it has one.
 - **Fingerprints are tied to the site address.** WebAuthn needs HTTPS or `localhost`. A fingerprint enrolled on `localhost` or one preview URL must be enrolled again on the production domain.
 
 ### Lists and record drawer
@@ -128,7 +130,8 @@ The app is a standard Next.js 15 server app with Prisma on PostgreSQL. It needs 
 
 1. **Database.** Create a free Postgres database:
    - Neon: copy both the *pooled* and the *direct* connection strings.
-   - Supabase: copy the *Transaction pooler* (port 6543) and *Direct/Session* (port 5432) strings.
+   - Supabase (Project → Connect): copy the **Transaction pooler** string (port 6543, for the app) and the **Session pooler** string (port 5432, for migrations and the seed). The *Direct connection* host `db.<project-ref>.supabase.co` is IPv6-only, so from most home networks use the Session pooler instead.
+   - Append `sslmode=require` to both Supabase strings.
    - The schema uses the `pg_trgm` extension; both providers support it, and the first migration enables it.
 2. **Schema and data.** Run these once from your machine against the **direct** URL:
    ```bash
@@ -138,7 +141,10 @@ The app is a standard Next.js 15 server app with Prisma on PostgreSQL. It needs 
    - The seed also loads the demo staff and records.
    - Use a strong `SEED_PASSWORD`: demo accounts such as `admin.plan-b@group.example` use it.
 3. **Vercel project.** Import the GitHub repo. The framework preset is Next.js and the build command is `npm run build` (it runs `prisma generate`). Set these environment variables:
-   - `DATABASE_URL`: the **pooled** URL with `?pgbouncer=true&connection_limit=1` appended (Supabase transaction pooler), or Neon's `-pooler` host with `sslmode=require`.
+   - `DATABASE_URL`: the **pooled** URL.
+     - Supabase: the transaction pooler with `?pgbouncer=true&connection_limit=1&sslmode=require` appended. `pgbouncer=true` turns off prepared statements, which the transaction pooler cannot hold.
+     - Neon: the `-pooler` host with `sslmode=require`.
+   - The schema deliberately has no `directUrl`: migrations and the seed are pointed at the direct/session URL by overriding `DATABASE_URL` on the command line (step 2). This keeps `npm test`, which migrates the test database the same way, from ever reaching another database.
    - `NEXT_PUBLIC_APP_TIME_ZONE` (optional, default `Africa/Cairo`): Vercel servers run on UTC, so timestamps are always printed in this zone.
    - `INSECURE_COOKIES`: leave unset. Vercel serves HTTPS, so session cookies stay `Secure`.
    - No seed variables are needed on Vercel; seeding happens from your machine in step 2.

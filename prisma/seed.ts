@@ -5,6 +5,24 @@ import { PrismaClient } from "@prisma/client";
 if (existsSync(".env")) process.loadEnvFile(".env");
 import { seed } from "./seed-data";
 
+// A database that is not on this machine (Supabase, Neon, …) is treated like production.
+const dbHost = (() => {
+  try {
+    return new URL(process.env.DATABASE_URL ?? "").hostname;
+  } catch {
+    return "";
+  }
+})();
+const hosted = !!dbHost && !["localhost", "127.0.0.1", "::1", "[::1]"].includes(dbHost);
+
+// Demo accounts share SEED_PASSWORD. Its fallback and the .env.example placeholder are public, so a
+// hosted seed must be given a strong value of its own.
+const seedPassword = process.env.SEED_PASSWORD ?? "";
+if (hosted && (seedPassword.length < 12 || ["ControlTower#2026", "change-me-before-seeding"].includes(seedPassword))) {
+  console.error(`Refusing to seed ${dbHost}: set SEED_PASSWORD to a strong value of at least 12 characters (not the default) for the demo accounts.`);
+  process.exit(1);
+}
+
 const db = new PrismaClient();
 
 const bulk = Number(process.env.SEED_PLAN_B_ROWS ?? 0);
@@ -14,7 +32,7 @@ const admin = process.env.SEED_ADMIN_EMAIL && process.env.SEED_ADMIN_PASSWORD
   : null;
 
 // Second founder-level account (co-founder). Credentials come only from the environment.
-const isProd = process.env.NODE_ENV === "production" || !!process.env.VERCEL;
+const isProd = process.env.NODE_ENV === "production" || !!process.env.VERCEL || hosted;
 const coPassword = process.env.SEED_COFOUNDER_PASSWORD ?? "";
 const weak = coPassword.length > 0 && coPassword.length < 10; // below the app's password policy
 const cofounder = process.env.SEED_COFOUNDER_EMAIL && coPassword

@@ -1287,10 +1287,14 @@ model AttendanceCredential {
   @@map("attendance_credentials")
 }
 
-/// One shift: clock-in, then clock-out. At most one open shift per user and company (enforced in the service).
+/// One shift: clock-in, then clock-out. Attendance is global: a person has at most ONE open shift
+/// across all six companies (enforced in the service with a per-user advisory lock). `companyId` is an
+/// optional tag for the workspace the person is working from; its rules (start time, grace,
+/// fingerprint-only, geofence) apply to the shift.
 model AttendanceLog {
   id              String            @id @default(cuid())
-  companyId       String            @map("company_id")
+  /// Optional workspace tag (null = not tied to a company)
+  companyId       String?           @map("company_id")
   userId          String            @map("user_id")
   /// Business date of the clock-in (in the business time zone)
   date            DateTime          @db.Date
@@ -1313,11 +1317,12 @@ model AttendanceLog {
   createdAt       DateTime          @default(now()) @map("created_at")
   updatedAt       DateTime          @updatedAt @map("updated_at")
 
-  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  company Company? @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([companyId, date])
-  @@index([userId, companyId, clockOutAt])
+  @@index([userId, clockOutAt])
+  @@index([date])
   @@map("attendance_logs")
 }
 

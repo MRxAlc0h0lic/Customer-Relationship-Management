@@ -15,5 +15,5 @@ export const POST = companyApi(async ({ req, ctx }) => {
     assertRate(`webauthn:${ctx.actor.id}`, 20, 60_000);
     return NextResponse.json(await registrationOptions(ctx.actor, origin));
   }
-  return verifyRegistration(ctx, origin, body);
+  return verifyRegistration(ctx.actor, origin, body, ctx.company.id);
 });

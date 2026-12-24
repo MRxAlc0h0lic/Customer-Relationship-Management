@@ -1,7 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import type { AttendanceLog } from "@prisma/client";
+import type { AttendanceLog, Company } from "@prisma/client";
 import {
   generateAuthenticationOptions,
   generateRegistrationOptions,
@@ -14,20 +14,26 @@ import {
 import { db, type Tx } from "../db";
 import { audit } from "../audit";
 import { badRequest, forbidden, locked, notFound } from "../errors";
-import type { Actor, CompanyCtx } from "../context";
+import { companyCtx, type Actor, type CompanyCtx } from "../context";
 import { APP_TIME_ZONE } from "@/lib/format";
 
 /*
- * Attendance: biometric (WebAuthn platform authenticator) or verified-device clock-in / clock-out.
+ * Attendance: one global system for all six companies. Biometric (WebAuthn platform authenticator)
+ * or verified-device clock-in / clock-out.
  *
  * Rules
- *  - A user has at most one open shift per company; clocking in again requires clocking out first
- *    (serialised with a transaction-scoped advisory lock, so double taps cannot create two shifts).
+ *  - A person has ONE set of enrolled fingerprints and ONE attendance record across all companies:
+ *    at most one open shift at a time, whichever workspace it was started from. Clocking in again
+ *    requires clocking out first (serialised with a per-user transaction-scoped advisory lock, so
+ *    double taps or two tabs in two companies cannot create two shifts).
+ *  - A shift may carry an optional company tag (the workspace the person is working from). The
+ *    tagged company's rules apply: workStartTime + graceMinutes decide LATE, requireBiometric refuses
+ *    the DEVICE_PIN fallback, and a geofence needs a location inside allowedGeoRadiusM. Clock-out
+ *    uses the rules of the shift being closed. An untagged shift has no lateness rule.
  *  - Clock-out closes the open shift and stores the duration in minutes.
- *  - A clock-in after workStartTime + graceMinutes (business time zone) is LATE.
- *  - Companies with requireBiometric refuse the DEVICE_PIN fallback; with a geofence, a location
- *    inside allowedGeoRadiusM of the office is required.
- *  - Enrolment, removal, clock-in, clock-out, rule changes and founder overrides are audited.
+ *  - Clocking in under a company is refused while operations there are paused for the person;
+ *    clocking out is always allowed so nobody is stuck on an open shift.
+ *  - Enrolment, removal, clock-in, clock-out, rule changes, exports and founder overrides are audited.
  */
 
 export const METHODS = ["PASSKEY_BIOMETRIC", "DEVICE_PIN"] as const;
@@ -85,7 +91,17 @@ function distanceM(aLat: number, aLng: number, bLat: number, bLng: number) {
 export const isCompanyAdmin = (ctx: CompanyCtx) => ctx.role === "FOUNDER_ADMIN" || ctx.role === "COMPANY_ADMIN";
 
 function assertCanClock(ctx: CompanyCtx) {
-  if (ctx.paused && ctx.role !== "FOUNDER_ADMIN") throw locked("Operations are paused for you in this company");
+  if (ctx.paused && ctx.role !== "FOUNDER_ADMIN") throw locked(`Operations are paused for you in ${ctx.company.name}`);
+}
+
+/** Companies the actor may tag a shift with: every company for founders, else active memberships. */
+async function taggableCompanies(actor: Actor) {
+  const all = await db.company.findMany({ orderBy: { createdAt: "asc" } });
+  if (actor.isFounder) return all.map((c) => ({ company: c, paused: false }));
+  return all.flatMap((c) => {
+    const m = actor.memberships.find((x) => x.companyId === c.id && !x.isSuspended);
+    return m ? [{ company: c, paused: c.operationsPaused || m.pausedOperations }] : [];
+  });
 }
 
 function assertFounder(actor: Actor) {
@@ -143,10 +159,11 @@ const enrolSchema = z.object({
   response: z.custom<RegistrationResponseJSON>((v) => !!v && typeof v === "object" && "id" in (v as object) && "response" in (v as object)),
 });
 
-export async function verifyRegistration(ctx: CompanyCtx, origin: string | null, input: unknown) {
+/** Enrolment is per person, not per company: one fingerprint works in every workspace. */
+export async function verifyRegistration(actor: Actor, origin: string | null, input: unknown, fromCompanyId: string | null = null) {
   const { rpID, origin: expectedOrigin } = relyingParty(origin);
   const data = enrolSchema.parse(input);
-  const expectedChallenge = await takeChallenge(ctx.actor.id, "register");
+  const expectedChallenge = await takeChallenge(actor.id, "register");
   let result;
   try {
     result = await verifyRegistrationResponse({ response: data.response, expectedChallenge, expectedOrigin, expectedRPID: rpID, requireUserVerification: true });
@@ -158,7 +175,7 @@ export async function verifyRegistration(ctx: CompanyCtx, origin: string | null,
   return db.$transaction(async (tx) => {
     const row = await tx.attendanceCredential.create({
       data: {
-        userId: ctx.actor.id,
+        userId: actor.id,
         credentialId: credential.id,
         publicKey: new Uint8Array(credential.publicKey),
         counter: BigInt(credential.counter),
@@ -167,24 +184,24 @@ export async function verifyRegistration(ctx: CompanyCtx, origin: string | null,
       },
     });
     await audit(tx, {
-      actorId: ctx.actor.id,
-      companyId: ctx.company.id,
+      actorId: actor.id,
+      companyId: fromCompanyId,
       action: "attendance_enroll",
       entity: "attendance_credentials",
       entityId: row.id,
       after: { deviceName: row.deviceName, transports: row.transports, deviceType: result.registrationInfo!.credentialDeviceType },
-      ip: ctx.actor.ip,
+      ip: actor.ip,
     });
     return { id: row.id, deviceName: row.deviceName, createdAt: row.createdAt, lastUsedAt: null };
   });
 }
 
-export async function removeCredential(ctx: CompanyCtx, id: string) {
+export async function removeCredential(actor: Actor, id: string, fromCompanyId: string | null = null) {
   await db.$transaction(async (tx) => {
-    const before = await tx.attendanceCredential.findFirst({ where: { id, userId: ctx.actor.id } });
+    const before = await tx.attendanceCredential.findFirst({ where: { id, userId: actor.id } });
     if (!before) throw notFound();
     await tx.attendanceCredential.delete({ where: { id } });
-    await audit(tx, { actorId: ctx.actor.id, companyId: ctx.company.id, action: "attendance_unenroll", entity: "attendance_credentials", entityId: id, before: { deviceName: before.deviceName }, ip: ctx.actor.ip });
+    await audit(tx, { actorId: actor.id, companyId: fromCompanyId, action: "attendance_unenroll", entity: "attendance_credentials", entityId: id, before: { deviceName: before.deviceName }, ip: actor.ip });
   });
   return { ok: true };
 }
@@ -211,6 +228,8 @@ const clockSchema = z.object({
   deviceId: z.string().trim().min(8).max(200).optional(),
   geo: z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) }).nullable().optional(),
   notes: z.string().trim().max(500).optional(),
+  /** Workspace tag for a clock-in: company id or slug, null for none, omitted for the current workspace. */
+  company: z.string().trim().min(1).max(80).nullable().optional(),
 });
 
 interface RequestMeta {
@@ -243,44 +262,69 @@ async function verifyPasskey(actor: Actor, origin: string | null, response: Auth
   return cred.id;
 }
 
-async function lockUser(tx: Tx, userId: string, companyId: string) {
-  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`attendance:${userId}:${companyId}`}))`;
+/** One lock per person (not per company): serialises every clock-in / clock-out / manual entry. */
+async function lockUser(tx: Tx, userId: string) {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`attendance:${userId}`}))`;
 }
 
-export async function clock(ctx: CompanyCtx, input: unknown, meta: RequestMeta) {
-  assertCanClock(ctx);
-  const data = clockSchema.parse(input);
-  const c = ctx.company;
+/** Fingerprint-only and geofence rules of the company a shift is tagged with (none when untagged). */
+function enforceRules(c: Company | null, method: Method, deviceId: string | undefined, geo: { lat: number; lng: number } | null | undefined) {
+  if (method === "DEVICE_PIN") {
+    if (c?.requireBiometric) throw forbidden(`${c.name} requires fingerprint verification`);
+    if (!deviceId) throw badRequest("Device verification is missing");
+  }
+  if (c?.allowedGeoRadiusM && c.officeLat != null && c.officeLng != null) {
+    if (!geo) throw badRequest(`Location is required to clock in or out for ${c.name}`);
+    const d = distanceM(c.officeLat, c.officeLng, geo.lat, geo.lng);
+    if (d > c.allowedGeoRadiusM) throw forbidden(`You are ${Math.round(d)} m from the ${c.name} office (allowed ${c.allowedGeoRadiusM} m)`);
+  }
+}
 
-  if (data.method === "DEVICE_PIN") {
-    if (c.requireBiometric) throw forbidden("This company requires fingerprint verification");
-    if (!data.deviceId) throw badRequest("Device verification is missing");
+const openShiftOf = (client: Tx, userId: string) =>
+  client.attendanceLog.findFirst({ where: { userId, clockOutAt: null }, orderBy: { clockInAt: "desc" }, include: { company: true } });
+
+/**
+ * Clock in or out. `current` is the workspace the request came from (null on the global page); it is
+ * the default tag for a clock-in unless the body names another company (or null for none).
+ */
+export async function clock(actor: Actor, input: unknown, meta: RequestMeta, current: CompanyCtx | null = null) {
+  const data = clockSchema.parse(input);
+
+  let tag: Company | null;
+  if (data.action === "in") {
+    const ctx = data.company === undefined ? current : data.company === null ? null : await companyCtx(actor, data.company);
+    if (ctx) assertCanClock(ctx);
+    tag = ctx?.company ?? null;
+  } else {
+    const open = await openShiftOf(db, actor.id);
+    if (!open) throw badRequest("You are not clocked in");
+    tag = open.company; // closing a shift follows the rules of the company it was started under
   }
-  if (c.allowedGeoRadiusM && c.officeLat != null && c.officeLng != null) {
-    if (!data.geo) throw badRequest("Location is required to clock in or out for this company");
-    const d = distanceM(c.officeLat, c.officeLng, data.geo.lat, data.geo.lng);
-    if (d > c.allowedGeoRadiusM) throw forbidden(`You are ${Math.round(d)} m from the office (allowed ${c.allowedGeoRadiusM} m)`);
-  }
-  const credentialRef = data.method === "PASSKEY_BIOMETRIC" ? await verifyPasskey(ctx.actor, meta.origin, data.response) : null;
+  enforceRules(tag, data.method, data.deviceId, data.geo);
+
+  const credentialRef = data.method === "PASSKEY_BIOMETRIC" ? await verifyPasskey(actor, meta.origin, data.response) : null;
   const deviceHash = data.deviceId ? createHash("sha256").update(`${data.deviceId}|${meta.userAgent ?? ""}`).digest("hex").slice(0, 32) : null;
   const now = new Date();
 
   return db.$transaction(async (tx) => {
-    await lockUser(tx, ctx.actor.id, c.id);
-    const open = await tx.attendanceLog.findFirst({ where: { userId: ctx.actor.id, companyId: c.id, clockOutAt: null }, orderBy: { clockInAt: "desc" } });
+    await lockUser(tx, actor.id);
     if (data.action === "in") {
-      if (open) throw badRequest(`You are already clocked in since ${ymdOf(open.date)}. Clock out first.`);
-      const late = lateness(now, c.workStartTime, c.graceMinutes);
+      const open = await openShiftOf(tx, actor.id);
+      if (open) {
+        const where = open.company ? ` at ${open.company.name}` : "";
+        throw badRequest(`You are already clocked in${where} since ${fmtLocal(open.clockInAt)}. Clock out first.`);
+      }
+      const late = tag ? lateness(now, tag.workStartTime, tag.graceMinutes) : 0;
       const row = await tx.attendanceLog.create({
         data: {
-          companyId: c.id,
-          userId: ctx.actor.id,
+          companyId: tag?.id ?? null,
+          userId: actor.id,
           date: asDate(localParts(now).ymd),
           clockInAt: now,
           method: data.method,
           credentialRef,
           deviceHash,
-          ipAddress: ctx.actor.ip ?? null,
+          ipAddress: actor.ip ?? null,
           userAgent: meta.userAgent?.slice(0, 300) ?? null,
           geoLat: data.geo?.lat ?? null,
           geoLng: data.geo?.lng ?? null,
@@ -288,29 +332,38 @@ export async function clock(ctx: CompanyCtx, input: unknown, meta: RequestMeta) 
           lateMinutes: late,
           notes: data.notes || null,
         },
+        include: LOG_INCLUDE,
       });
-      await audit(tx, { actorId: ctx.actor.id, companyId: c.id, action: "clock_in", entity: "attendance_logs", entityId: row.id, after: pickLog(row), ip: ctx.actor.ip });
-      return { log: row };
+      await audit(tx, { actorId: actor.id, companyId: row.companyId, action: "clock_in", entity: "attendance_logs", entityId: row.id, after: pickLog(row), ip: actor.ip });
+      return { log: logView(row) };
     }
-    if (!open) throw badRequest("You are not clocked in");
-    const row = await tx.attendanceLog.update({
-      where: { id: open.id },
-      data: {
-        clockOutAt: now,
-        durationMinutes: durationOf(open.clockInAt, now),
-        clockOutMethod: data.method,
-        status: "CHECKED_OUT",
-        notes: data.notes ? [open.notes, data.notes].filter(Boolean).join(" · ") : open.notes,
-      },
-    });
-    await audit(tx, { actorId: ctx.actor.id, companyId: c.id, action: "clock_out", entity: "attendance_logs", entityId: row.id, before: pickLog(open), after: pickLog(row), ip: ctx.actor.ip });
-    return { log: row };
+    // Close every open shift (normally exactly one; older data from per-company attendance may hold more).
+    const opens = await tx.attendanceLog.findMany({ where: { userId: actor.id, clockOutAt: null }, orderBy: { clockInAt: "desc" } });
+    if (!opens.length) throw badRequest("You are not clocked in");
+    let latest = null;
+    for (const open of opens) {
+      const row = await tx.attendanceLog.update({
+        where: { id: open.id },
+        data: {
+          clockOutAt: now,
+          durationMinutes: durationOf(open.clockInAt, now),
+          clockOutMethod: data.method,
+          status: "CHECKED_OUT",
+          notes: data.notes ? [open.notes, data.notes].filter(Boolean).join(" · ") : open.notes,
+        },
+        include: LOG_INCLUDE,
+      });
+      await audit(tx, { actorId: actor.id, companyId: row.companyId, action: "clock_out", entity: "attendance_logs", entityId: row.id, before: pickLog(open), after: pickLog(row), ip: actor.ip });
+      latest ??= row;
+    }
+    return { log: logView(latest!) };
   });
 }
 
 function pickLog(l: AttendanceLog) {
   return {
     userId: l.userId,
+    companyId: l.companyId,
     date: ymdOf(l.date),
     clockInAt: l.clockInAt,
     clockOutAt: l.clockOutAt,
@@ -328,10 +381,20 @@ function pickLog(l: AttendanceLog) {
 
 // ───────────── Reads ─────────────
 
-const logView = (l: AttendanceLog & { user?: { name: string; nameAr: string | null; email: string } }) => ({
+const LOG_INCLUDE = {
+  user: { select: { name: true, nameAr: true, email: true } },
+  company: { select: { id: true, slug: true, name: true, color: true } },
+} as const;
+type LogRow = AttendanceLog & {
+  user?: { name: string; nameAr: string | null; email: string };
+  company?: { id: string; slug: string; name: string; color: string } | null;
+};
+
+const logView = (l: LogRow) => ({
   id: l.id,
   userId: l.userId,
   user: l.user ? { name: l.user.name, nameAr: l.user.nameAr, email: l.user.email } : undefined,
+  company: l.company ? { id: l.company.id, slug: l.company.slug, name: l.company.name, color: l.company.color } : null,
   date: ymdOf(l.date),
   clockInAt: l.clockInAt,
   clockOutAt: l.clockOutAt,
@@ -346,7 +409,7 @@ const logView = (l: AttendanceLog & { user?: { name: string; nameAr: string | nu
 });
 export type LogView = ReturnType<typeof logView>;
 
-export function rulesOf(c: CompanyCtx["company"]) {
+export function rulesOf(c: Company) {
   return {
     workStartTime: c.workStartTime,
     graceMinutes: c.graceMinutes,
@@ -357,18 +420,31 @@ export function rulesOf(c: CompanyCtx["company"]) {
   };
 }
 
-/** The signed-in user's own state in this company: open shift, devices, last 30 days. */
-export async function myAttendance(ctx: CompanyCtx) {
+/**
+ * The signed-in person's attendance, the same from every workspace: the one open shift, the last 30
+ * days across all companies, enrolled fingerprints, and the companies a clock-in can be tagged with
+ * (each with its rules). `current` is the workspace the page was opened from, if any.
+ */
+export async function myAttendance(actor: Actor, current: CompanyCtx | null = null) {
   const since = asDate(localParts(new Date(Date.now() - 30 * 86400_000)).ymd);
-  const [open, history, credentials] = await Promise.all([
-    db.attendanceLog.findFirst({ where: { userId: ctx.actor.id, companyId: ctx.company.id, clockOutAt: null }, orderBy: { clockInAt: "desc" } }),
-    db.attendanceLog.findMany({ where: { userId: ctx.actor.id, companyId: ctx.company.id, date: { gte: since } }, orderBy: { clockInAt: "desc" }, take: 100 }),
-    listCredentials(ctx.actor.id),
+  const [open, history, credentials, companies] = await Promise.all([
+    db.attendanceLog.findFirst({ where: { userId: actor.id, clockOutAt: null }, orderBy: { clockInAt: "desc" }, include: LOG_INCLUDE }),
+    db.attendanceLog.findMany({ where: { userId: actor.id, date: { gte: since } }, orderBy: { clockInAt: "desc" }, take: 100, include: LOG_INCLUDE }),
+    listCredentials(actor.id),
+    taggableCompanies(actor),
   ]);
-  return { open: open ? logView(open) : null, history: history.map(logView), credentials, rules: rulesOf(ctx.company), today: todayYmd(), timeZone: APP_TIME_ZONE };
+  return {
+    open: open ? logView(open) : null,
+    history: history.map(logView),
+    credentials,
+    current: current?.company.slug ?? null,
+    companies: companies.map(({ company: c, paused }) => ({ id: c.id, slug: c.slug, name: c.name, color: c.color, paused, rules: rulesOf(c) })),
+    today: todayYmd(),
+    timeZone: APP_TIME_ZONE,
+  };
 }
 
-type Member = { id: string; name: string; nameAr: string | null; email: string; role: string };
+type Member = { id: string; name: string; nameAr: string | null; email: string; role: string; companyIds?: string[] };
 
 async function companyMembers(companyId: string): Promise<Member[]> {
   const rows = await db.userCompanyMembership.findMany({
@@ -381,18 +457,19 @@ async function companyMembers(companyId: string): Promise<Member[]> {
 
 export type DayStatus = "ON_SHIFT" | "DONE" | "ABSENT";
 
-/** Per-person summary for one day: first clock-in, last clock-out, total minutes. */
-function summarise(members: Member[], logs: (AttendanceLog & { user: { name: string; nameAr: string | null; email: string } })[]) {
+/** Per-person summary for one day: first clock-in, last clock-out, total minutes, where they worked. */
+function summarise(members: Member[], logs: (LogRow & { user: { name: string; nameAr: string | null; email: string } })[]) {
   const byUser = new Map<string, typeof logs>();
   for (const l of logs) byUser.set(l.userId, [...(byUser.get(l.userId) ?? []), l]);
   const people = new Map<string, Member>(members.map((m) => [m.id, m]));
   // Anyone who clocked in without (or after losing) a membership — e.g. a founder — still appears.
-  for (const l of logs) if (!people.has(l.userId)) people.set(l.userId, { id: l.userId, name: l.user.name, nameAr: l.user.nameAr, email: l.user.email, role: "—" });
+  for (const l of logs) if (!people.has(l.userId)) people.set(l.userId, { id: l.userId, name: l.user.name, nameAr: l.user.nameAr, email: l.user.email, role: "—", companyIds: [] });
   return [...people.values()].map((m) => {
     const ls = (byUser.get(m.id) ?? []).sort((a, b) => a.clockInAt.getTime() - b.clockInAt.getTime());
     const first = ls[0];
     const open = ls.find((l) => !l.clockOutAt);
     const status: DayStatus = !first ? "ABSENT" : open ? "ON_SHIFT" : "DONE";
+    const where = (open ?? ls[ls.length - 1])?.company ?? null;
     return {
       user: m,
       status,
@@ -403,6 +480,8 @@ function summarise(members: Member[], logs: (AttendanceLog & { user: { name: str
       totalMinutes: ls.reduce((n, l) => n + (l.durationMinutes ?? (l.clockOutAt ? 0 : durationOf(l.clockInAt, new Date()))), 0),
       method: first?.method ?? null,
       overridden: ls.some((l) => l.status === "MANUAL_OVERRIDE"),
+      /** Company of the open shift, else of the last shift of the day. */
+      workingAt: where ? { id: where.id, slug: where.slug, name: where.name, color: where.color } : null,
       logs: ls.map(logView),
     };
   });
@@ -421,22 +500,26 @@ function countsOf(rows: ReturnType<typeof summarise>, memberCount: number) {
   };
 }
 
-/** Company-wide board for one day (company admins and founders). */
+/** Shifts that belong on a company's board: its members' shifts (wherever tagged) plus any shift tagged with it. */
+const boardWhere = (companyId: string, memberIds: string[]) => ({ OR: [{ companyId }, { userId: { in: memberIds } }] });
+
+/** Company-wide board for one day (company admins and founders). Attendance is global, so a member's shift counts wherever it was tagged. */
 export async function dailyBoard(ctx: CompanyCtx, ymd?: string) {
   if (!isCompanyAdmin(ctx)) throw forbidden();
   const day = YMD.parse(ymd ?? todayYmd());
-  const [members, logs] = await Promise.all([
-    companyMembers(ctx.company.id),
-    db.attendanceLog.findMany({ where: { companyId: ctx.company.id, date: asDate(day) }, include: { user: { select: { name: true, nameAr: true, email: true } } } }),
-  ]);
+  const members = await companyMembers(ctx.company.id);
+  const logs = await db.attendanceLog.findMany({ where: { date: asDate(day), ...boardWhere(ctx.company.id, members.map((m) => m.id)) }, include: LOG_INCLUDE });
   const rows = summarise(members, logs);
   return { date: day, rows, counts: countsOf(rows, members.length) };
 }
 
 // ───────────── CSV export ─────────────
 
-const fmtLocal = (d: Date | null) =>
-  d ? new Intl.DateTimeFormat("en-GB", { timeZone: APP_TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(d) : "";
+function fmtLocal(d: Date | null) {
+  return d ? fmtLocalDate(d) : "";
+}
+const fmtLocalDate = (d: Date) =>
+  new Intl.DateTimeFormat("en-GB", { timeZone: APP_TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(d);
 
 function csvCell(v: unknown) {
   let s = v === null || v === undefined ? "" : String(v);
@@ -449,15 +532,16 @@ export async function exportCsv(ctx: CompanyCtx, from?: string, to?: string) {
   const end = YMD.parse(to ?? todayYmd());
   const start = YMD.parse(from ?? end);
   if (start > end) throw badRequest("The start date is after the end date");
+  const members = await companyMembers(ctx.company.id);
   const logs = await db.attendanceLog.findMany({
-    where: { companyId: ctx.company.id, date: { gte: asDate(start), lte: asDate(end) } },
-    include: { user: { select: { name: true, email: true } } },
+    where: { date: { gte: asDate(start), lte: asDate(end) }, ...boardWhere(ctx.company.id, members.map((m) => m.id)) },
+    include: { user: { select: { name: true, email: true } }, company: { select: { name: true } } },
     orderBy: [{ date: "asc" }, { clockInAt: "asc" }],
     take: 50_000,
   });
-  const header = ["date", "employee", "email", "clock_in", "clock_out", "duration_minutes", "method", "clock_out_method", "status", "late_minutes", "ip_address", "geo_lat", "geo_lng", "notes"];
+  const header = ["date", "employee", "email", "company", "clock_in", "clock_out", "duration_minutes", "method", "clock_out_method", "status", "late_minutes", "ip_address", "geo_lat", "geo_lng", "notes"];
   const lines = logs.map((l) =>
-    [ymdOf(l.date), l.user.name, l.user.email, fmtLocal(l.clockInAt), fmtLocal(l.clockOutAt), l.durationMinutes ?? "", l.method, l.clockOutMethod ?? "", l.status, l.lateMinutes, l.ipAddress ?? "", l.geoLat ?? "", l.geoLng ?? "", l.notes ?? ""].map(csvCell).join(","),
+    [ymdOf(l.date), l.user.name, l.user.email, l.company?.name ?? "", fmtLocal(l.clockInAt), fmtLocal(l.clockOutAt), l.durationMinutes ?? "", l.method, l.clockOutMethod ?? "", l.status, l.lateMinutes, l.ipAddress ?? "", l.geoLat ?? "", l.geoLng ?? "", l.notes ?? ""].map(csvCell).join(","),
   );
   await db.auditLog.create({ data: { actorId: ctx.actor.id, companyId: ctx.company.id, action: "export", entity: "attendance_logs", after: { from: start, to: end, rows: logs.length }, ip: ctx.actor.ip ?? null } });
   return { filename: `attendance-${ctx.company.slug}-${start}_${end}.csv`, body: "\uFEFF" + [header.join(","), ...lines].join("\r\n") + "\r\n" };
@@ -488,25 +572,52 @@ export async function updateRules(ctx: CompanyCtx, input: unknown) {
 
 // ───────────── Founder: cross-company monitor and overrides ─────────────
 
+/**
+ * Founder view: one row per person across the whole group (each person appears once, whichever
+ * company they work from), plus a per-company breakdown of members and of shifts tagged there.
+ */
 export async function founderMonitor(actor: Actor, ymd?: string) {
   assertFounder(actor);
   const day = YMD.parse(ymd ?? todayYmd());
-  const companies = await db.company.findMany({ orderBy: { createdAt: "asc" } });
-  const logs = await db.attendanceLog.findMany({ where: { date: asDate(day) }, include: { user: { select: { name: true, nameAr: true, email: true } } } });
-  const out = [];
-  for (const c of companies) {
-    const members = await companyMembers(c.id);
-    const rows = summarise(members, logs.filter((l) => l.companyId === c.id));
-    out.push({ company: { id: c.id, slug: c.slug, name: c.name, color: c.color, rules: rulesOf(c) }, counts: countsOf(rows, members.length), rows });
-  }
-  const totals = out.reduce(
-    (t, c) => {
-      for (const k of Object.keys(t) as (keyof typeof t)[]) t[k] += c.counts[k];
-      return t;
-    },
-    { members: 0, present: 0, onShift: 0, late: 0, absent: 0, biometric: 0, fallback: 0 },
-  );
-  return { date: day, companies: out, totals, timeZone: APP_TIME_ZONE };
+  const [companies, users, logs] = await Promise.all([
+    db.company.findMany({ orderBy: { createdAt: "asc" } }),
+    db.user.findMany({
+      where: { deletedAt: null, isSuspended: false, OR: [{ systemRole: "FOUNDER_ADMIN" }, { memberships: { some: { isSuspended: false } } }] },
+      select: { id: true, name: true, nameAr: true, email: true, systemRole: true, memberships: { where: { isSuspended: false }, select: { companyId: true, role: true } } },
+      orderBy: { name: "asc" },
+    }),
+    db.attendanceLog.findMany({ where: { date: asDate(day) }, include: LOG_INCLUDE }),
+  ]);
+  const people: Member[] = users.map((u) => ({
+    id: u.id,
+    name: u.name,
+    nameAr: u.nameAr,
+    email: u.email,
+    role: u.systemRole === "FOUNDER_ADMIN" ? "FOUNDER_ADMIN" : (u.memberships[0]?.role ?? "—"),
+    companyIds: u.systemRole === "FOUNDER_ADMIN" ? companies.map((c) => c.id) : u.memberships.map((m) => m.companyId),
+  }));
+  const rows = summarise(people, logs);
+  const nonFounders = rows.filter((r) => r.user.role !== "FOUNDER_ADMIN");
+  const byCompany = companies.map((c) => {
+    // Founders belong to every company, so they are left out of per-company member counts.
+    const memberRows = nonFounders.filter((r) => r.user.companyIds?.includes(c.id));
+    const tagged = logs.filter((l) => l.companyId === c.id);
+    return {
+      company: { id: c.id, slug: c.slug, name: c.name, color: c.color, rules: rulesOf(c) },
+      counts: countsOf(memberRows, memberRows.length),
+      /** Shifts tagged with this company today, and how many of them are still open. */
+      shiftsHere: tagged.length,
+      workingHereNow: tagged.filter((l) => !l.clockOutAt).length,
+    };
+  });
+  return {
+    date: day,
+    totals: countsOf(rows, rows.length),
+    people: rows,
+    companies: byCompany,
+    tags: companies.map((c) => ({ id: c.id, slug: c.slug, name: c.name, color: c.color })),
+    timeZone: APP_TIME_ZONE,
+  };
 }
 
 const isoOrNull = z.union([z.string().datetime({ offset: true }), z.null()]);
@@ -522,12 +633,13 @@ export async function overrideLog(actor: Actor, id: string, input: unknown) {
   return db.$transaction(async (tx) => {
     const before = await tx.attendanceLog.findUnique({ where: { id }, include: { company: true } });
     if (!before) throw notFound();
+    await lockUser(tx, before.userId);
     const clockInAt = data.clockInAt ? new Date(data.clockInAt) : before.clockInAt;
     const clockOutAt = data.clockOutAt === undefined ? before.clockOutAt : data.clockOutAt ? new Date(data.clockOutAt) : null;
     if (clockOutAt && clockOutAt < clockInAt) throw badRequest("Clock-out must be after clock-in");
     if (!clockOutAt && before.clockOutAt) {
-      const otherOpen = await tx.attendanceLog.findFirst({ where: { userId: before.userId, companyId: before.companyId, clockOutAt: null, id: { not: id } } });
-      if (otherOpen) throw badRequest("This person already has an open shift");
+      const otherOpen = await tx.attendanceLog.findFirst({ where: { userId: before.userId, clockOutAt: null, id: { not: id } } });
+      if (otherOpen) throw badRequest("This person already has an open shift (attendance is shared across all companies)");
     }
     const after = await tx.attendanceLog.update({
       where: { id },
@@ -536,10 +648,11 @@ export async function overrideLog(actor: Actor, id: string, input: unknown) {
         clockOutAt,
         date: asDate(localParts(clockInAt).ymd),
         durationMinutes: clockOutAt ? durationOf(clockInAt, clockOutAt) : null,
-        lateMinutes: lateness(clockInAt, before.company.workStartTime, before.company.graceMinutes),
+        lateMinutes: before.company ? lateness(clockInAt, before.company.workStartTime, before.company.graceMinutes) : 0,
         status: "MANUAL_OVERRIDE",
         notes: data.notes !== undefined ? data.notes || null : before.notes,
       },
+      include: LOG_INCLUDE,
     });
     await audit(tx, { actorId: actor.id, companyId: before.companyId, action: "attendance_override", entity: "attendance_logs", entityId: id, before: pickLog(before), after: pickLog(after), ip: actor.ip });
     return logView(after);
@@ -547,7 +660,8 @@ export async function overrideLog(actor: Actor, id: string, input: unknown) {
 }
 
 const manualSchema = z.object({
-  companyId: z.string().min(1),
+  /** Optional workspace tag; null / omitted = not tied to a company. */
+  companyId: z.string().min(1).nullable().optional(),
   userId: z.string().min(1),
   clockInAt: z.string().datetime({ offset: true }),
   clockOutAt: isoOrNull.optional(),
@@ -562,32 +676,39 @@ export async function manualEntry(actor: Actor, input: unknown) {
   const clockOutAt = data.clockOutAt ? new Date(data.clockOutAt) : null;
   if (clockOutAt && clockOutAt < clockInAt) throw badRequest("Clock-out must be after clock-in");
   return db.$transaction(async (tx) => {
-    const company = await tx.company.findUnique({ where: { id: data.companyId } });
-    if (!company) throw notFound("Company not found");
-    const member = await tx.userCompanyMembership.findFirst({ where: { companyId: company.id, userId: data.userId, user: { deletedAt: null } } });
-    if (!member) throw badRequest("That person is not a member of this company");
-    await lockUser(tx, data.userId, company.id);
+    const person = await tx.user.findFirst({ where: { id: data.userId, deletedAt: null }, select: { id: true, systemRole: true } });
+    if (!person) throw notFound("Person not found");
+    let company: Company | null = null;
+    if (data.companyId) {
+      company = await tx.company.findUnique({ where: { id: data.companyId } });
+      if (!company) throw notFound("Company not found");
+      if (person.systemRole !== "FOUNDER_ADMIN") {
+        const member = await tx.userCompanyMembership.findFirst({ where: { companyId: company.id, userId: person.id } });
+        if (!member) throw badRequest("That person is not a member of this company");
+      }
+    }
+    await lockUser(tx, person.id);
     if (!clockOutAt) {
-      const open = await tx.attendanceLog.findFirst({ where: { userId: data.userId, companyId: company.id, clockOutAt: null } });
-      if (open) throw badRequest("This person already has an open shift");
+      const open = await tx.attendanceLog.findFirst({ where: { userId: person.id, clockOutAt: null } });
+      if (open) throw badRequest("This person already has an open shift (attendance is shared across all companies)");
     }
     const row = await tx.attendanceLog.create({
       data: {
-        companyId: company.id,
-        userId: data.userId,
+        companyId: company?.id ?? null,
+        userId: person.id,
         date: asDate(localParts(clockInAt).ymd),
         clockInAt,
         clockOutAt,
         durationMinutes: clockOutAt ? durationOf(clockInAt, clockOutAt) : null,
         method: "DEVICE_PIN",
         status: "MANUAL_OVERRIDE",
-        lateMinutes: lateness(clockInAt, company.workStartTime, company.graceMinutes),
+        lateMinutes: company ? lateness(clockInAt, company.workStartTime, company.graceMinutes) : 0,
         ipAddress: actor.ip ?? null,
         notes: data.notes,
       },
+      include: LOG_INCLUDE,
     });
-    await audit(tx, { actorId: actor.id, companyId: company.id, action: "attendance_manual_entry", entity: "attendance_logs", entityId: row.id, after: pickLog(row), ip: actor.ip });
+    await audit(tx, { actorId: actor.id, companyId: row.companyId, action: "attendance_manual_entry", entity: "attendance_logs", entityId: row.id, after: pickLog(row), ip: actor.ip });
     return logView(row);
   });
 }
-
