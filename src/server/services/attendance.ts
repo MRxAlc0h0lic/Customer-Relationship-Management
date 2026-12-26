@@ -221,12 +221,22 @@ export async function authenticationOptions(actor: Actor, origin: string | null)
   return options;
 }
 
+const geoSchema = z.object({
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+  /** Reported accuracy radius in metres (browser / phone). */
+  accuracy: z.number().min(0).max(100_000).optional(),
+  /** Android reports locations from mock-location apps. */
+  mocked: z.boolean().optional(),
+});
+export type Geo = z.infer<typeof geoSchema>;
+
 const clockSchema = z.object({
   action: z.enum(["in", "out"]),
   method: z.enum(METHODS),
   response: z.custom<AuthenticationResponseJSON>((v) => !!v && typeof v === "object" && "id" in (v as object)).optional(),
   deviceId: z.string().trim().min(8).max(200).optional(),
-  geo: z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) }).nullable().optional(),
+  geo: geoSchema.nullable().optional(),
   notes: z.string().trim().max(500).optional(),
   /** Workspace tag for a clock-in: company id or slug, null for none, omitted for the current workspace. */
   company: z.string().trim().min(1).max(80).nullable().optional(),
@@ -267,17 +277,42 @@ async function lockUser(tx: Tx, userId: string) {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`attendance:${userId}`}))`;
 }
 
-/** Fingerprint-only and geofence rules of the company a shift is tagged with (none when untagged). */
-function enforceRules(c: Company | null, method: Method, deviceId: string | undefined, geo: { lat: number; lng: number } | null | undefined) {
+/** Fingerprint-only rule of the company a shift is tagged with. */
+function enforceMethod(c: Company | null, method: Method, deviceId: string | undefined) {
   if (method === "DEVICE_PIN") {
     if (c?.requireBiometric) throw forbidden(`${c.name} requires fingerprint verification`);
     if (!deviceId) throw badRequest("Device verification is missing");
   }
-  if (c?.allowedGeoRadiusM && c.officeLat != null && c.officeLng != null) {
-    if (!geo) throw badRequest(`Location is required to clock in or out for ${c.name}`);
-    const d = distanceM(c.officeLat, c.officeLng, geo.lat, geo.lng);
-    if (d > c.allowedGeoRadiusM) throw forbidden(`You are ${Math.round(d)} m from the ${c.name} office (allowed ${c.allowedGeoRadiusM} m)`);
+}
+
+type Fence = { name: string; lat: number; lng: number; radius: number };
+const fenceOf = (c: Company): Fence | null =>
+  c.allowedGeoRadiusM && c.officeLat != null && c.officeLng != null ? { name: c.name, lat: c.officeLat, lng: c.officeLng, radius: c.allowedGeoRadiusM } : null;
+
+/** Every configured office fence (used by untagged shifts and shown by the phone app). */
+export async function officeFences(): Promise<Fence[]> {
+  const rows = await db.company.findMany({ where: { allowedGeoRadiusM: { not: null }, officeLat: { not: null }, officeLng: { not: null } }, orderBy: { createdAt: "asc" } });
+  return rows.map(fenceOf).filter((f): f is Fence => !!f);
+}
+
+/**
+ * Geofence: a tagged shift must be inside its company's fence; an untagged shift must be inside at
+ * least one fence whenever any company has one. Mocked or too-imprecise locations never count.
+ */
+export async function assertGeofence(tag: Company | null, geo: Geo | null | undefined) {
+  const fences = tag ? [fenceOf(tag)].filter((f): f is Fence => !!f) : await officeFences();
+  if (!fences.length) return;
+  const where = tag ? `for ${tag.name}` : "at the office";
+  if (!geo) throw badRequest(`Location is required to clock in or out ${where}`);
+  if (geo.mocked) throw forbidden("A simulated (mock) location was detected. Turn off fake-GPS apps and try again.");
+  let best: { f: Fence; d: number } | null = null;
+  for (const f of fences) {
+    const d = distanceM(f.lat, f.lng, geo.lat, geo.lng);
+    if (!best || d - f.radius < best.d - best.f.radius) best = { f, d };
   }
+  const { f, d } = best!;
+  if (d > f.radius) throw forbidden(`You are ${Math.round(d)} m from the ${f.name} office (allowed ${f.radius} m)`);
+  if (geo.accuracy != null && geo.accuracy > f.radius) throw forbidden(`Your location is too imprecise (±${Math.round(geo.accuracy)} m). Move near a window or turn on precise location.`);
 }
 
 const openShiftOf = (client: Tx, userId: string) =>
@@ -300,7 +335,8 @@ export async function clock(actor: Actor, input: unknown, meta: RequestMeta, cur
     if (!open) throw badRequest("You are not clocked in");
     tag = open.company; // closing a shift follows the rules of the company it was started under
   }
-  enforceRules(tag, data.method, data.deviceId, data.geo);
+  enforceMethod(tag, data.method, data.deviceId);
+  await assertGeofence(tag, data.geo);
 
   const credentialRef = data.method === "PASSKEY_BIOMETRIC" ? await verifyPasskey(actor, meta.origin, data.response) : null;
   const deviceHash = data.deviceId ? createHash("sha256").update(`${data.deviceId}|${meta.userAgent ?? ""}`).digest("hex").slice(0, 32) : null;

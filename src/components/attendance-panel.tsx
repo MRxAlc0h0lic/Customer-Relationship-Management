@@ -149,11 +149,11 @@ function defaultDeviceName() {
   return `${os} · ${br}`;
 }
 
-function position(timeoutMs: number): Promise<{ lat: number; lng: number } | null> {
+function position(timeoutMs: number): Promise<{ lat: number; lng: number; accuracy: number } | null> {
   return new Promise((resolve) => {
     if (!("geolocation" in navigator)) return resolve(null);
     navigator.geolocation.getCurrentPosition(
-      (p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude }),
+      (p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy }),
       () => resolve(null),
       { enableHighAccuracy: true, timeout: timeoutMs, maximumAge: 60_000 },
     );
@@ -241,7 +241,9 @@ export function AttendancePanel({ company, isAdmin = false }: { company?: string
 
   const doClock = (action: "in" | "out", method: Method) =>
     run(async () => {
-      const geofenced = !!(rules?.allowedGeoRadiusM && rules.officeLat != null && rules.officeLng != null);
+      const fenced = (r?: { allowedGeoRadiusM: number | null; officeLat: number | null; officeLng: number | null } | null) => !!(r?.allowedGeoRadiusM && r.officeLat != null && r.officeLng != null);
+      // Untagged shifts must be inside some office fence too, so ask for location whenever any company has one.
+      const geofenced = fenced(rules) || !!data?.companies.some((c) => fenced(c.rules));
       const geo = geofenced || shareGeo ? await position(geofenced ? 10_000 : 4_000) : null;
       if (geofenced && !geo) throw new Error(t("att.geoRequired"));
       let response: unknown;
