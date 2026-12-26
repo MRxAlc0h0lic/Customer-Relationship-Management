@@ -5,16 +5,17 @@
 import "./install";
 import Link from "next/link";
 import { Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
-import { useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { COMPANY_META, LIFECYCLE_LABELS, SCALE_LABELS, SEGMENT_LABELS, type CompanyKind } from "@/lib/companies";
 import { lifecycleLabel, roleLabel, scaleLabel, segmentLabel, taglineFor, type Lang, type Theme } from "@/lib/i18n";
 import { RESOURCES } from "@/lib/resources";
 import { ROLE_LABELS } from "@/lib/rbac";
 import { compact, date, money } from "@/lib/format";
 import { PrefsProvider, usePrefs } from "@/components/prefs";
-import { Badge, PageHeader, Stat, StatusBadge } from "@/components/ui";
-import { TopBar, type TopBarCompany } from "@/components/top-bar";
-import { CompanyNav } from "@/components/company-nav";
+import { Badge, PageHeader, StatusBadge } from "@/components/ui";
+import { type TopBarCompany } from "@/components/top-bar";
+import { AppShell } from "@/components/shell/app-shell";
+import { BarPanel, KpiTile } from "@/components/dash";
 import { TowerOverview } from "@/components/tower-overview";
 import { AttendanceTowerCard, FounderAttendance } from "@/components/founder-attendance";
 import { AttendancePanel } from "@/components/attendance-panel";
@@ -95,14 +96,23 @@ function demoUser() {
   return { name: u.name, nameAr: u.nameAr, email: u.email, isFounder: true };
 }
 
-/** Top bar for every signed-in page of the preview (signed in as the founder). */
+/** Shell for preview pages outside one workspace (launcher, My tasks, Attendance), as the founder. */
+export function DemoPersonalShell({ children }: { children: ReactNode }) {
+  const { t } = usePrefs();
+  const nav = [
+    { href: "/", label: t("nav.launcher"), icon: "◱" },
+    { href: "/tasks", label: t("task.myTasks"), icon: "☑" },
+    { href: "/attendance", label: t("att.globalTitle"), icon: "☝" },
+    { href: "/control-tower", label: t("nav.tower"), icon: "★" },
+  ];
+  return <AppShell user={demoUser()} companies={topBarCompanies()} nav={nav}>{children}</AppShell>;
+}
+
+/** Signed-in area of the preview: workspace and Tower layouts bring their own shell. */
 export function DemoAppFrame({ children }: { children: ReactNode }) {
-  return (
-    <div className="min-h-screen">
-      <TopBar user={demoUser()} companies={topBarCompanies()} />
-      {children}
-    </div>
-  );
+  const pathname = usePathname();
+  if (pathname.startsWith("/c/") || pathname.startsWith("/control-tower")) return <>{children}</>;
+  return <DemoPersonalShell>{children}</DemoPersonalShell>;
 }
 
 // ───────────── launcher ─────────────
@@ -114,13 +124,12 @@ export function DemoLauncher() {
   const arrow = lang === "ar" ? "←" : "→";
   const myTasks = (cid: string) => (db.records.activities ?? []).filter((r) => r.companyId === cid && !r.deletedAt && r.status === "OPEN" && (r.assigneeId === db.meId || (!r.assigneeId && r.createdById === db.meId))).length;
   return (
-    <div className="min-h-screen">
-      <TopBar user={user} companies={topBarCompanies()} />
-      <main className="mx-auto max-w-[1500px] px-4 py-8">
+    <DemoPersonalShell>
+      <div>
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
           <div>
             <div className="kicker">{t("launcher.kicker")}</div>
-            <h1 className="mt-1 text-2xl font-semibold text-white">{t("launcher.title")}</h1>
+            <h1 className="mt-1 text-[clamp(22px,3vw,30px)] font-bold leading-tight text-white">{t("launcher.title")}</h1>
             <p className="mt-2 text-sm text-slate-400">{t("launcher.signedIn", { name: lang === "ar" ? user.nameAr : user.name })}</p>
           </div>
           <div className="pill !h-9" role="group" aria-label={t("launcher.workspaces")}>
@@ -133,7 +142,7 @@ export function DemoLauncher() {
             const meta = COMPANY_META[c.kind as CompanyKind];
             const title = c.legalName && c.legalName !== c.name ? c.legalName : c.name;
             return (
-              <Link key={c.id} href={`/c/${c.slug}`} className="panel group relative block overflow-hidden p-5 transition hover:border-accent/50 hover:shadow-glow" aria-label={`${t("launcher.enter")}: ${c.name}`}>
+              <Link key={c.id} href={`/c/${c.slug}`} className="panel group relative block overflow-hidden p-5 text-start transition hover:-translate-y-[3px] hover:border-accent/50 hover:shadow-[0_14px_30px_rgb(0_0_0/.35)] motion-reduce:hover:translate-y-0" aria-label={`${t("launcher.enter")}: ${c.name}`}>
                 <div className="absolute inset-y-0 start-0 w-1" style={{ background: c.color }} />
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-mono text-[11px] text-slate-500">0{i + 1}</span>
@@ -163,8 +172,8 @@ export function DemoLauncher() {
             );
           })}
         </div>
-      </main>
-    </div>
+      </div>
+    </DemoPersonalShell>
   );
 }
 
@@ -174,28 +183,22 @@ export function DemoTowerLayout({ children }: { children: ReactNode }) {
   const { lang, t } = usePrefs();
   const u = demoUser();
   const items = [
-    { href: "/control-tower", label: t("tower.overview"), section: t("tower.founder") },
-    { href: "/control-tower/attendance", label: t("att.monitorNav") },
-    { href: "/control-tower/contracts", label: t("tower.contracts") },
-    { href: "/control-tower/audit", label: t("tower.audit"), section: t("tower.monitoring") },
+    { href: "/control-tower", label: t("tower.overview"), section: t("tower.founder"), icon: "◱" },
+    { href: "/control-tower/attendance", label: t("att.monitorNav"), icon: "☝" },
+    { href: "/control-tower/contracts", label: t("tower.contracts"), icon: "§" },
+    { href: "/control-tower/audit", label: t("tower.audit"), section: t("tower.monitoring"), icon: "⌚" },
   ];
-  return (
-    <div className="mx-auto flex max-w-[1500px] gap-6 px-4 py-6">
-      <aside className="hidden w-56 shrink-0 lg:block">
-        <div className="sticky top-20 space-y-4">
-          <div className="panel border-amber-300/30 p-4">
-            <div className="kicker !text-amber-300">{t("tower.founder")}</div>
-            <div className="mt-1 font-semibold text-white">{t("tower.title")}</div>
-            <div className="text-xs text-slate-400">{lang === "ar" ? u.nameAr : u.name}</div>
-          </div>
-          <CompanyNav items={items} />
-        </div>
-      </aside>
-      <main className="min-w-0 flex-1">
-        <div className="mb-4 lg:hidden"><CompanyNav items={items} compact /></div>
-        {children}
-      </main>
+  const brand = (
+    <div className="rounded-box border border-amber-300/30 bg-amber-300/[0.06] p-3">
+      <div className="kicker !text-amber-300">{t("tower.founder")}</div>
+      <div className="mt-1 font-semibold text-white">{t("tower.title")}</div>
+      <div className="text-xs text-slate-400">{lang === "ar" ? u.nameAr : u.name}</div>
     </div>
+  );
+  return (
+    <AppShell user={u} companies={topBarCompanies()} brand={brand} nav={items}>
+      {children}
+    </AppShell>
   );
 }
 
@@ -293,10 +296,10 @@ export function DemoAllContracts() {
 export function DemoMyAttendance() {
   const { t } = usePrefs();
   return (
-    <main className="mx-auto max-w-[1100px] px-4 py-6">
+    <div>
       <PageHeader kicker={t("task.allWorkspaces")} title={t("att.globalTitle")} subtitle={t("att.globalSub")} />
       <AttendancePanel />
-    </main>
+    </div>
   );
 }
 
@@ -305,10 +308,10 @@ export function DemoMyTasks() {
   const params = useSearchParams();
   const b = params.get("bucket");
   return (
-    <main className="mx-auto max-w-[1100px] px-4 py-6">
+    <div>
       <PageHeader kicker={t("task.allWorkspaces")} title={t("task.myTasks")} subtitle={t("task.myTasksSub")} />
       <TasksBoard mode="mine" selfId={loadDemo().meId} initialBucket={(["overdue", "today", "upcoming", "completed"] as const).find((x) => x === b)} />
-    </main>
+    </div>
   );
 }
 
@@ -331,10 +334,8 @@ export function DemoCompanyLayout({ slug, children }: { slug: string; children: 
     { href: `${base}/contracts`, label: t("ws.contracts"), section: t("ws.administration"), icon: "§" },
   ];
   return (
-    <div className="mx-auto flex max-w-[1500px] gap-6 px-4 py-6" style={{ ["--ws" as string]: c.color }}>
-      <aside className="hidden w-56 shrink-0 lg:block">
-        <div className="sticky top-20 space-y-4">
-          <div className="panel p-4">
+    <AppShell user={demoUser()} companies={topBarCompanies()} current={c.slug} nav={items} brand={
+          <div className="rounded-box border border-white/10 bg-white/[0.04] p-3">
             <div className="flex items-center gap-2">
               <span className="h-2.5 w-2.5 rounded-full" style={{ background: c.color, boxShadow: `0 0 12px ${c.color}` }} />
               <span className="font-semibold text-white" dir="ltr">{c.name}</span>
@@ -348,11 +349,7 @@ export function DemoCompanyLayout({ slug, children }: { slug: string; children: 
             </div>
             <div className="mt-2 text-[11px] font-medium text-accent">{roleLabel(lang, "FOUNDER_ADMIN", ROLE_LABELS.FOUNDER_ADMIN)}</div>
           </div>
-          <CompanyNav items={items} />
-        </div>
-      </aside>
-      <main className="min-w-0 flex-1">
-        <div className="mb-4 lg:hidden"><CompanyNav items={items} compact /></div>
+    }>
         {c.lifecycleStatus === "PRE_LAUNCH" && (
           <div className="mb-4 rounded-lg border border-violet-400/40 bg-violet-400/10 px-4 py-3 text-sm text-violet-200" role="status">
             <span className="font-semibold">{t("ws.preLaunch", { name: c.legalName ?? c.name })}</span>
@@ -365,8 +362,7 @@ export function DemoCompanyLayout({ slug, children }: { slug: string; children: 
           </div>
         )}
         {children}
-      </main>
-    </div>
+    </AppShell>
   );
 }
 
@@ -378,29 +374,20 @@ export function DemoCompanyDashboard({ slug }: { slug: string }) {
   const prRows = (db.records["pr-campaigns"] ?? []).filter((r) => r.companyId === c.id && !r.deletedAt);
   const prCounts = prRows.reduce<Record<string, number>>((m, r) => ({ ...m, [String(r.status)]: (m[String(r.status)] ?? 0) + 1 }), {});
   const coverage = (db.records["pr-coverage"] ?? []).filter((r) => r.companyId === c.id && !r.deletedAt);
-  const maxStage = Math.max(1, ...c.stats.byStage.map((s) => s.value));
   return (
     <>
       <PageHeader kicker={t("dash.kicker")} title={c.legalName && c.legalName !== c.name ? c.legalName : c.name} subtitle={taglineFor(lang, c.kind, c.tagline)} />
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <Stat label={t("dash.pipelineValue")} value={compact(c.stats.pipelineValue)} hint={t("dash.openDeals", { n: c.stats.openDeals })} />
-        <Stat label={t("dash.won")} value={compact(c.stats.wonValue)} hint={t("dash.dealsWon", { n: c.stats.wonDeals })} />
-        <Stat label={t("dash.contacts")} value={c.stats.contacts} hint={t("dash.activeLeads", { n: c.stats.activeLeads })} />
-        <Stat label={t("dash.tasks")} value={tasks.counts.today + tasks.counts.upcoming} hint={<span className={tasks.counts.overdue ? "text-rose-300" : ""}>{t("dash.overdue", { n: tasks.counts.overdue })}</span>} />
+        <KpiTile tint={c.color} label={t("dash.pipelineValue")} value={compact(c.stats.pipelineValue)} hint={t("dash.openDeals", { n: c.stats.openDeals })} />
+        <KpiTile tint="#b9f0e6" label={t("dash.won")} value={compact(c.stats.wonValue)} hint={t("dash.dealsWon", { n: c.stats.wonDeals })} />
+        <KpiTile tint="#c9dcff" label={t("dash.contacts")} value={c.stats.contacts} hint={t("dash.activeLeads", { n: c.stats.activeLeads })} />
+        <KpiTile tint="#ffe2b8" label={t("dash.tasks")} value={tasks.counts.today + tasks.counts.upcoming} hint={<span className={tasks.counts.overdue ? "font-semibold text-rose-700" : ""}>{t("dash.overdue", { n: tasks.counts.overdue })}</span>} href={`/c/${c.slug}/tasks`} />
       </div>
-      <div className="mt-6 grid grid-cols-1 gap-4 xl:grid-cols-3">
-        <section className="panel p-5 xl:col-span-2">
-          <div className="kicker mb-4">{t("dash.byStage")}</div>
-          <div className="space-y-2">
-            {c.stats.byStage.map((s) => (
-              <div key={s.stage} className="grid grid-cols-[140px_1fr_110px] items-center gap-3 text-sm">
-                <span className="truncate text-slate-300">{s.stage}</span>
-                <div className="h-2 rounded bg-ink-700"><div className="h-2 rounded bg-accent" style={{ width: `${(s.value / maxStage) * 100}%` }} /></div>
-                <span className="text-end font-mono text-xs text-slate-400">{money(s.value)} · {s.count}</span>
-              </div>
-            ))}
-          </div>
-          <div className="kicker mb-3 mt-8">{t("dash.pr")}</div>
+      <div className="mt-6 grid grid-cols-1 gap-3.5 xl:grid-cols-3">
+        <div className="space-y-3.5 xl:col-span-2">
+        <BarPanel title={t("dash.byStage")} empty={t("dash.noDeals")} rows={c.stats.byStage.map((s) => ({ key: s.stage, label: s.stage, value: s.value, display: `${money(s.value)} · ${s.count}` }))} />
+        <section className="panel p-5">
+          <h3 className="mb-3 text-[17px] font-bold text-white">{t("dash.pr")}</h3>
           <div className="flex flex-wrap gap-4 text-sm">
             {Object.entries(prCounts).map(([k, v]) => (
               <span key={k} className="flex items-center gap-2"><StatusBadge value={k} /> <span className="font-mono">{v}</span></span>
@@ -408,6 +395,7 @@ export function DemoCompanyDashboard({ slug }: { slug: string }) {
             <span className="text-slate-400">· {t("dash.coverage", { items: coverage.length, reach: compact(coverage.reduce((n, r) => n + Number(r.reach ?? 0), 0)), ave: compact(coverage.reduce((n, r) => n + Number(r.adValue ?? 0), 0)) })}</span>
           </div>
         </section>
+        </div>
         <section className="panel p-5">
           <div className="kicker mb-3">{t("dash.upcoming")}</div>
           <TasksBoard mode="company" company={c.slug} selfId={db.meId} canCreate canUpdate canViewContracts compact />
