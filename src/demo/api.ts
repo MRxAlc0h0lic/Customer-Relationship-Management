@@ -271,7 +271,7 @@ function taggable(db: DemoDB) {
 }
 const openShift = (db: DemoDB, uid: string) => db.logs.filter((l) => l.userId === uid && !l.clockOutAt).sort((a, b) => b.clockInAt.localeCompare(a.clockInAt))[0];
 function credentialsOf(db: DemoDB, uid: string) {
-  return db.credentials.filter((c) => c.userId === uid).map((c) => ({ id: c.id, deviceName: c.deviceName, createdAt: c.createdAt, lastUsedAt: c.lastUsedAt }));
+  return db.credentials.filter((c) => c.userId === uid).map((c) => ({ id: c.id, kind: (c.transports.includes("app") ? "app" : "passkey") as "app" | "passkey", deviceName: c.deviceName, createdAt: c.createdAt, lastUsedAt: c.lastUsedAt }));
 }
 
 function myAttendance(db: DemoDB, current: DemoCompany | null) {

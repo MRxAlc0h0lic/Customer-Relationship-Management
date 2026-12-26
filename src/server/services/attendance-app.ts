@@ -43,6 +43,13 @@ export async function appEnrol(actor: Actor, input: unknown) {
   publicKeyFromPoint(point);
   return db.$transaction(async (tx) => {
     if (await tx.attendanceCredential.findUnique({ where: { credentialId: data.credentialId } })) throw badRequest("This device is already enrolled");
+    // One phone per account: a new phone replaces the previous one (the old phone stops working, so
+    // the owner notices if someone else enrolled with their password).
+    const previous = await tx.attendanceCredential.findMany({ where: { userId: actor.id, transports: { has: APP_TRANSPORT } } });
+    for (const p of previous) {
+      await tx.attendanceCredential.delete({ where: { id: p.id } });
+      await audit(tx, { actorId: actor.id, companyId: null, action: "attendance_unenroll", entity: "attendance_credentials", entityId: p.id, before: { deviceName: p.deviceName, transports: p.transports }, after: { reason: "replaced by a new phone" }, ip: actor.ip });
+    }
     const row = await tx.attendanceCredential.create({
       data: { userId: actor.id, credentialId: data.credentialId, publicKey: point, transports: [APP_TRANSPORT], deviceName: data.deviceName },
     });

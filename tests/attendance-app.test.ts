@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { p256 } from "@noble/curves/nist.js";
 import { db } from "@/server/db";
-import { authenticationOptions } from "@/server/services/attendance";
+import { authenticationOptions, listCredentials } from "@/server/services/attendance";
 import { appChallenge, appClock, appEnrol } from "@/server/services/attendance-app";
 import { clockMessage } from "@/lib/attendance-message";
 import { actor, expectStatus, u } from "./helpers";
@@ -85,6 +85,23 @@ describe("attendance from the phone app", () => {
     const ph = phone();
     await appEnrol(await actor(email), ph.enrolBody);
     await expectStatus((await signedClock(email, ph, "in", farAway)).run(), 403);
+  });
+
+  it("one phone per account: enrolling a new phone revokes the previous app key", async () => {
+    const first = phone();
+    const second = phone();
+    await appEnrol(await actor(email), first.enrolBody);
+    await appEnrol(await actor(email), second.enrolBody);
+    await expectStatus((await signedClock(email, first, "in")).run(), 403);
+    await (await signedClock(email, second, "in")).run();
+    const a = await actor(email);
+    expect(await db.attendanceCredential.count({ where: { userId: a.id } })).toBe(1);
+  });
+
+  it("lists app keys as kind app, so the web does not treat them as a browser passkey", async () => {
+    const a = await actor(email);
+    await appEnrol(a, phone().enrolBody);
+    expect((await listCredentials(a.id)).map((c) => c.kind)).toEqual(["app"]);
   });
 
   it("rejects a public key that is not a P-256 point", async () => {

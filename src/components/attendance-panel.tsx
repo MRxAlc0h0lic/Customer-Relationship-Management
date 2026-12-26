@@ -43,7 +43,7 @@ export interface Rules {
 interface Mine {
   open: Log | null;
   history: Log[];
-  credentials: { id: string; deviceName: string; createdAt: string; lastUsedAt: string | null }[];
+  credentials: { id: string; kind: "app" | "passkey"; deviceName: string; createdAt: string; lastUsedAt: string | null }[];
   /** Workspace the page was opened from (default tag), null on the global page. */
   current: string | null;
   companies: (Tag & { paused: boolean; rules: Rules })[];
@@ -265,7 +265,8 @@ export function AttendancePanel({ company, isAdmin = false }: { company?: string
   if (!data) return error ? <ErrorNote error={error} /> : <div className="panel"><CompanyLogoLoader label={t("att.loading")} /></div>;
 
   const { open, credentials } = data;
-  const enrolled = credentials.length > 0;
+  // Only browser passkeys can be used here; the phone app's key is listed but works only in the app.
+  const enrolled = credentials.some((c) => c.kind === "passkey");
   const bioReady = !!support?.webauthn && enrolled;
   const fallbackAllowed = !rules?.requireBiometric;
   // Pausing is per company: it blocks clock-ins tagged there; clocking out is always possible.
@@ -403,7 +404,7 @@ export function AttendancePanel({ company, isAdmin = false }: { company?: string
           <ul className="divide-y divide-ink-700">
             {credentials.map((c) => (
               <li key={c.id} className="flex items-center justify-between gap-3 py-2 text-sm">
-                <span className="text-slate-200">☝ {c.deviceName}</span>
+                <span className="text-slate-200">{c.kind === "app" ? "📱" : "☝"} {c.deviceName}{c.kind === "app" && <span className="ms-2 text-xs text-slate-500">({t("att.appDevice")})</span>}</span>
                 <span className="flex items-center gap-3 text-xs text-slate-500">
                   {c.lastUsedAt ? t("att.lastUsed", { d: f.day(c.lastUsedAt.slice(0, 10)) }) : t("att.neverUsed")}
                   <button className="text-rose-300 hover:underline" onClick={() => removeDevice(c.id)} disabled={busy}>{t("att.remove")}</button>

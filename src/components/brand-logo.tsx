@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { brandAsset, publicUrl } from "@/lib/brand-assets";
 
 /**
@@ -9,12 +9,17 @@ import { brandAsset, publicUrl } from "@/lib/brand-assets";
 export function BrandLogo({ slug, size = 40, className = "", decorative = false }: { slug: string; size?: number; className?: string; decorative?: boolean }) {
   const b = brandAsset(slug);
   const [failed, setFailed] = useState(false);
+  // A server-rendered <img> can fail before React hydrates, and React does not replay that error
+  // event: check the element itself once it is attached.
+  const check = useCallback((img: HTMLImageElement | null) => {
+    if (img && img.complete && img.naturalWidth === 0) setFailed(true);
+  }, []);
   const style = { width: size, height: size, ["--tc" as string]: b?.color ?? "#2563eb" };
   return (
     <span className={`brand-tile ${className}`} style={style} aria-hidden={decorative || undefined}>
       {b && !failed ? (
         // eslint-disable-next-line @next/next/no-img-element -- tiny static asset; works in the static export too
-        <img src={publicUrl(b.logo)} alt={decorative ? "" : b.name} width={size} height={size} draggable={false} onError={() => setFailed(true)} />
+        <img ref={check} src={publicUrl(b.logo)} alt={decorative ? "" : b.name} width={size} height={size} draggable={false} onError={() => setFailed(true)} />
       ) : (
         <span className="brand-initial" style={{ fontSize: size * 0.45 }}>{(b?.name ?? slug).charAt(0).toUpperCase()}</span>
       )}

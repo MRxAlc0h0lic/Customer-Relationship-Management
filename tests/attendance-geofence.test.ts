@@ -43,6 +43,10 @@ describe("attendance geofence", () => {
     await expectStatus(clock(await actor(email), pin("in", { ...inside, mocked: true }), meta, null), 403);
   });
 
+  it("a location without an accuracy value is refused while a fence applies", async () => {
+    await expectStatus(clock(await actor(email), pin("in", { lat: OFFICE.lat, lng: OFFICE.lng }), meta, null), 400);
+  });
+
   it("accuracy 400 m inside the fence → 403", async () => {
     await expectStatus(clock(await actor(email), pin("in", { ...inside, accuracy: 400 }), meta, null), 403);
   });

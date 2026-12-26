@@ -42,6 +42,13 @@ describe("CompanyLogoLoader", () => {
   });
 });
 
+describe("BrandLogo fallback", () => {
+  it("detects an image that already failed before hydration (onError is not replayed)", () => {
+    const src = readFileSync(path.resolve(__dirname, "..", "src/components/brand-logo.tsx"), "utf8");
+    expect(src).toMatch(/naturalWidth === 0/);
+  });
+});
+
 describe("browser location", () => {
   it("the site may ask for geolocation (web clock-in inside a geofence needs it)", () => {
     const cfg = readFileSync(path.resolve(__dirname, "..", "next.config.mjs"), "utf8");

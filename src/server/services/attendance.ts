@@ -139,7 +139,8 @@ export async function takeChallenge(userId: string, purpose: ChallengePurpose) {
 
 export async function listCredentials(userId: string) {
   const rows = await db.attendanceCredential.findMany({ where: { userId }, orderBy: { createdAt: "asc" } });
-  return rows.map((c) => ({ id: c.id, deviceName: c.deviceName, createdAt: c.createdAt, lastUsedAt: c.lastUsedAt }));
+  // kind "app" = the phone app's device key (cannot be used by the browser fingerprint flow).
+  return rows.map((c) => ({ id: c.id, kind: c.transports.includes(APP_TRANSPORT) ? ("app" as const) : ("passkey" as const), deviceName: c.deviceName, createdAt: c.createdAt, lastUsedAt: c.lastUsedAt }));
 }
 
 export async function registrationOptions(actor: Actor, origin: string | null) {
@@ -309,6 +310,8 @@ export async function assertGeofence(tag: Company | null, geo: Geo | null | unde
   if (!fences.length) return;
   const where = tag ? `for ${tag.name}` : "at the office";
   if (!geo) throw badRequest(`Location is required to clock in or out ${where}`);
+  // Without an accuracy value a far-off guess could pass as a precise fix.
+  if (geo.accuracy == null) throw badRequest("Location accuracy is missing. Update the app or allow precise location.");
   if (geo.mocked) throw forbidden("A simulated (mock) location was detected. Turn off fake-GPS apps and try again.");
   let best: { f: Fence; d: number } | null = null;
   for (const f of fences) {
