@@ -21,19 +21,19 @@ function CompanyBanner({ company }: { company: PublicCompany | null }) {
   const { lang, t } = usePrefs();
   if (!company) {
     return (
-      <div>
+      <div className="text-center">
         <div className="kicker">{t("auth.secure")}</div>
-        <h1 className="mt-1 text-lg font-semibold text-white">{t("brand")}</h1>
+        <h1 className="mt-1 text-[22px] font-bold text-white">{t("brand")}</h1>
         <p className="mt-1 text-xs text-slate-400">Plan B · Lead Organization · Pixel Studio · Lead Events · HIS · Vibes</p>
       </div>
     );
   }
   return (
-    <div>
+    <div className="text-center">
       <div className="kicker">{t("auth.signInTo")}</div>
-      <div className="mt-1 flex items-center gap-2">
+      <div className="mt-1 flex items-center justify-center gap-2">
         <span className="h-2.5 w-2.5 rounded-full" style={{ background: company.color, boxShadow: `0 0 12px ${company.color}` }} />
-        <h1 className="text-lg font-semibold text-white" dir="ltr">{company.name}</h1>
+        <h1 className="text-[22px] font-bold text-white" dir="ltr">{company.name}</h1>
       </div>
       <p className="mt-1 text-xs text-slate-400">{taglineFor(lang, company.kind, company.tagline)}</p>
     </div>
@@ -103,7 +103,7 @@ export function LoginForm({ company, next }: { company: PublicCompany | null; ne
   }
 
   return (
-    <form onSubmit={submit} className="panel w-full max-w-sm space-y-5 p-8 shadow-glow">
+    <form onSubmit={submit} className="glass auth-card space-y-5">
       <CompanyBanner company={company} />
       <EmailField id="email" value={email} onChange={setEmail} />
       <div>
@@ -111,7 +111,7 @@ export function LoginForm({ company, next }: { company: PublicCompany | null; ne
         <input id="password" className="input" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
       </div>
       <ErrorNote error={error} />
-      <button className="btn-primary w-full" disabled={busy}>{busy ? t("auth.authenticating") : t("auth.signIn")}</button>
+      <button className="btn-accent w-full" disabled={busy}>{busy ? t("auth.authenticating") : t("auth.signIn")}</button>
       <div className="flex justify-between text-xs">
         <Link href="/" className="text-slate-400 hover:text-white">{lang === "ar" ? "→" : "←"} {t("auth.allCompanies")}</Link>
         <Link href={company ? `/signup?company=${company.slug}` : "/signup"} className="text-accent hover:underline">{t("auth.createAccount")}</Link>
@@ -145,7 +145,7 @@ export function SignupForm({ company }: { company: PublicCompany | null }) {
   }
 
   return (
-    <form onSubmit={submit} className="panel w-full max-w-sm space-y-4 p-8 shadow-glow">
+    <form onSubmit={submit} className="glass auth-card space-y-4">
       <CompanyBanner company={company} />
       <p className="text-xs text-slate-400">{t("auth.signupIntro")}</p>
       <EmailField id="su-email" value={f.email} onChange={set("email")} />

@@ -1,18 +1,14 @@
 import { publicCompany } from "@/server/public-company";
-import { getPrefs } from "@/server/prefs";
 import { SignupForm } from "@/components/auth-forms";
-import { TopBar } from "@/components/top-bar";
+import { AuthStage } from "@/components/auth-stage";
 
 export const dynamic = "force-dynamic";
 
 export default async function SignupPage({ searchParams }: { searchParams: Promise<{ company?: string }> }) {
-  const [company, { t }] = await Promise.all([publicCompany((await searchParams).company), getPrefs()]);
+  const company = await publicCompany((await searchParams).company);
   return (
-    <div className="min-h-screen">
-      <TopBar user={null} context={{ title: company?.shortName ?? t("brand"), pill: t("ctx.signUp"), color: company?.color }} />
-      <main className="flex items-center justify-center p-4 pt-12">
-        <SignupForm company={company} />
-      </main>
-    </div>
+    <AuthStage color={company?.color}>
+      <SignupForm company={company} />
+    </AuthStage>
   );
 }

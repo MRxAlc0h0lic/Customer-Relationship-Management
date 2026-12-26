@@ -8,8 +8,8 @@ import { lifecycleLabel, roleLabel, scaleLabel, segmentLabel, taglineFor } from 
 import { compact } from "@/lib/format";
 import { Badge } from "@/components/ui";
 import { Heartbeat } from "@/components/heartbeat";
-import { TopBar } from "@/components/top-bar";
-import { topBarCompanies } from "@/server/topbar";
+import { AuthStage } from "@/components/auth-stage";
+import { PersonalShell } from "@/components/shell/personal-shell";
 import { isDatabaseError, logDatabaseError } from "@/server/errors";
 import { SystemNotice } from "@/components/system-notice";
 
@@ -49,8 +49,7 @@ export default async function LauncherPage() {
     if (!isDatabaseError(e)) throw e;
     logDatabaseError("launcher", e);
     return (
-      <div className="min-h-screen">
-        <TopBar user={null} companies={[]} />
+      <AuthStage wide>
         <SystemNotice
           title={t("sys.downTitle")}
           actions={
@@ -61,7 +60,7 @@ export default async function LauncherPage() {
         >
           <p>{t("sys.downBody")}</p>
         </SystemNotice>
-      </div>
+      </AuthStage>
     );
   }
   const { actor, all, mine, stats } = data;
@@ -69,19 +68,14 @@ export default async function LauncherPage() {
   const byId = Object.fromEntries(stats.map((s) => [s.id, s]));
   const arrow = lang === "ar" ? "←" : "→";
 
-  return (
-    <div className="min-h-screen">
-      <TopBar
-        user={actor ? { name: actor.name, nameAr: actor.nameAr, email: actor.email, isFounder: actor.isFounder } : null}
-        companies={topBarCompanies(mine)}
-      />
+  const content = (
+    <>
       {actor && <Heartbeat companyIds={Object.fromEntries(mine.map((c) => [c.slug, c.id]))} />}
-
-      <main className="mx-auto max-w-[1500px] px-4 py-8">
+      <div className="w-full">
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
           <div>
             <div className="kicker">{t("launcher.kicker")}</div>
-            <h1 className="mt-1 text-2xl font-semibold text-white">{t("launcher.title")}</h1>
+            <h1 className="mt-1 text-[clamp(22px,3vw,30px)] font-bold leading-tight text-white">{t("launcher.title")}</h1>
             <p className="mt-2 text-sm text-slate-400">{actor ? t("launcher.signedIn", { name: actor.name }) : t("launcher.public")}</p>
           </div>
           {actor?.isFounder && (
@@ -138,7 +132,7 @@ export default async function LauncherPage() {
               </>
             );
             return href ? (
-              <Link key={c.id} href={href} className="panel group relative block overflow-hidden p-5 transition hover:border-accent/50 hover:shadow-glow" aria-label={canEnter ? t("launcher.enter") + ": " + c.name : t("launcher.signInTo", { name: c.name })}>
+              <Link key={c.id} href={href} className="panel group relative block overflow-hidden p-5 text-start transition hover:-translate-y-[3px] hover:border-accent/50 hover:shadow-[0_14px_30px_rgb(0_0_0/.35)] motion-reduce:hover:translate-y-0" aria-label={canEnter ? t("launcher.enter") + ": " + c.name : t("launcher.signInTo", { name: c.name })}>
                 {card}
               </Link>
             ) : (
@@ -150,7 +144,8 @@ export default async function LauncherPage() {
           })}
         </div>
         {actor && mine.length === 0 && <p className="mt-6 text-sm text-slate-400">{t("launcher.noCompanies")}</p>}
-      </main>
-    </div>
+      </div>
+    </>
   );
+  return actor ? <PersonalShell>{content}</PersonalShell> : <AuthStage wide>{content}</AuthStage>;
 }
