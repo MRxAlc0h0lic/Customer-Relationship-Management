@@ -68,7 +68,7 @@ export function AppShell({
               ✕
             </button>
           </div>
-          <div className="lg:sticky lg:top-0 lg:h-screen lg:max-h-screen lg:overflow-y-auto">
+          <div className="lg:sticky lg:top-0 lg:h-[calc(100vh-2*clamp(10px,2.5vw,32px))] lg:overflow-y-auto">
             <Sidebar user={user} companies={companies} current={current} brand={brand} nav={nav} />
           </div>
         </aside>
