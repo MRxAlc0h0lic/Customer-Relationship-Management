@@ -35,6 +35,12 @@ export function assertSameOrigin(req: NextRequest) {
   }
 }
 
+/** `Authorization: Bearer <token>` (phone app), or null. */
+export function bearerToken(req: NextRequest): string | null {
+  const m = /^Bearer\s+([A-Za-z0-9_-]{20,200})$/.exec(req.headers.get("authorization") ?? "");
+  return m ? m[1] : null;
+}
+
 type Params = Record<string, string>;
 interface HandlerArgs {
   req: NextRequest;
@@ -51,7 +57,10 @@ export function api(handler: (a: HandlerArgs) => Promise<unknown>, opts: { allow
     let rotated: { token: string; expiresAt: Date } | null = null;
     try {
       assertSameOrigin(req);
-      const session = await resolveSession(req.cookies.get(SESSION_COOKIE)?.value);
+      // Browsers use the session cookie; the phone app sends the same kind of token as a bearer header.
+      const cookieToken = req.cookies.get(SESSION_COOKIE)?.value;
+      const bearer = cookieToken ? null : bearerToken(req);
+      const session = await resolveSession(cookieToken ?? bearer);
       if (!session) throw unauthorized();
       const ip = clientIp(req.headers);
       const actor: Actor = {
@@ -66,7 +75,8 @@ export function api(handler: (a: HandlerArgs) => Promise<unknown>, opts: { allow
         ip,
       };
       if (actor.mustResetPassword && !opts.allowPendingReset) throw forbidden("Password reset required");
-      rotated = await rotateSessionIfDue(session);
+      // A bearer token is never rotated: the app has no cookie jar to receive the new one.
+      rotated = bearer ? null : await rotateSessionIfDue(session);
       const result = await handler({ req, actor, params: ((await context?.params) ?? {}) as Params });
       const res = result instanceof Response ? (result as NextResponse) : NextResponse.json(result ?? { ok: true });
       if (rotated && res instanceof NextResponse) res.cookies.set(SESSION_COOKIE, rotated.token, sessionCookieOptions(rotated.expiresAt));

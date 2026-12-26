@@ -4,12 +4,14 @@ import { NextResponse, type NextRequest } from "next/server";
 // suspension, RBAC, tenant scope) run server-side on every request in src/server/http.ts.
 // "/" is the public company launcher; picking a company leads to /login?company=<slug>.
 const PUBLIC_EXACT = ["/"];
-const PUBLIC_PREFIX = ["/login", "/signup", "/api/auth/login", "/api/auth/signup", "/_next", "/favicon"];
+const PUBLIC_PREFIX = ["/login", "/signup", "/api/auth/login", "/api/auth/signup", "/api/mobile/login", "/_next", "/favicon"];
 
 export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
   if (PUBLIC_EXACT.includes(pathname) || PUBLIC_PREFIX.some((p) => pathname.startsWith(p))) return NextResponse.next();
-  if (!req.cookies.get("cp_session")) {
+  // The phone app authenticates with a bearer token; src/server/http.ts checks it like a cookie.
+  const bearer = pathname.startsWith("/api/") && /^Bearer\s+\S+/.test(req.headers.get("authorization") ?? "");
+  if (!req.cookies.get("cp_session") && !bearer) {
     if (pathname.startsWith("/api/")) return NextResponse.json({ error: "Authentication required" }, { status: 401 });
     const url = req.nextUrl.clone();
     url.pathname = "/login";
