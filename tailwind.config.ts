@@ -1,6 +1,7 @@
 import type { Config } from "tailwindcss";
 import plugin from "tailwindcss/plugin";
 import defaults from "tailwindcss/colors";
+import { PLANB } from "./src/lib/theme";
 
 /**
  * Theme tokens. Every surface/text/tone colour the UI uses is a CSS variable, so the same classes
@@ -16,10 +17,10 @@ type Scale = Record<string, string>;
 const SHADES = ["50", "100", "200", "300", "400", "500", "600", "700", "800", "900", "950"] as const;
 const TONES = ["slate", "sky", "emerald", "amber", "rose", "violet"] as const;
 
-// Graphite surfaces: page #131314, panel #1e1f20, raised/hover #282a2c; soft neutral borders.
-const INK_DARK: Scale = { 950: "#131314", 900: "#1e1f20", 850: "#1a1b1c", 800: "#282a2c", 700: "#333537", 600: "#444746", 500: "#5f6368" };
-// Neutral grey text scale for dark mode (Gemini-like off-white → muted grey).
-const NEUTRAL_DARK: Scale = { 50: "#f8f9fa", 100: "#f1f3f4", 200: "#e3e3e3", 300: "#c4c7c5", 400: "#a8abae", 500: "#8e918f", 600: "#5f6368", 700: "#444746", 800: "#303134", 900: "#202124", 950: "#131314" };
+// Plan B navy surfaces: page #0c1220, solid panel #161d2c; glass panels use PLANB.card on top.
+const INK_DARK: Scale = { 950: PLANB.page, 900: PLANB.cardSolid, 850: "#121a2a", 800: "#1c2536", 700: "#263043", 600: "#334056", 500: "#5b6b85" };
+// Text scale for dark mode: Plan B off-white text and muted blue-grey.
+const NEUTRAL_DARK: Scale = { 50: "#f8fafc", 100: PLANB.text, 200: PLANB.text, 300: "#c9d2e0", 400: PLANB.muted, 500: "#7d8aa0", 600: "#5b6b85", 700: "#3a465c", 800: "#263043", 900: "#161d2c", 950: PLANB.page };
 const INK_LIGHT: Scale = { 950: "#f4f7fb", 900: "#ffffff", 850: "#f8fafc", 800: "#eef3f9", 700: "#e2e8f0", 600: "#cbd5e1", 500: "#94a3b8" };
 
 const rgb = (hex: string) => {
@@ -38,13 +39,14 @@ function vars(mode: "dark" | "light") {
       out[`--c-${tone}-${s}`] = rgb(scale[mode === "dark" ? s : SHADES[SHADES.length - 1 - i]]);
     });
   }
-  out["--c-white"] = rgb(mode === "dark" ? "#f1f3f4" : "#0b1324"); // off-white headings in dark
+  out["--c-white"] = rgb(mode === "dark" ? PLANB.text : "#0b1324"); // off-white headings in dark
   out["--c-black"] = rgb(mode === "dark" ? "#000000" : "#0f172a");
-  // Soft blue accent (Gemini-like) in dark; accessible deep blue on white in light.
-  out["--c-accent"] = rgb(mode === "dark" ? "#8ab4f8" : "#0b57d0");
-  out["--c-accent-soft"] = rgb(mode === "dark" ? "#a8c7fa" : "#0842a0");
-  out["--c-accent-glow"] = rgb(mode === "dark" ? "#c2e7ff" : "#062e6f");
-  out["--c-on-accent"] = rgb(mode === "dark" ? "#062e6f" : "#ffffff");
+  // Plan B: teal accent on navy; deep brand blue on white. Brand blue drives primary buttons.
+  out["--c-accent"] = rgb(mode === "dark" ? PLANB.teal : PLANB.brand);
+  out["--c-accent-soft"] = rgb(PLANB.blue);
+  out["--c-accent-glow"] = rgb(mode === "dark" ? "#7fe3d6" : "#062e6f");
+  out["--c-on-accent"] = rgb("#ffffff");
+  out["--c-brand"] = rgb(PLANB.brand);
   return out;
 }
 
@@ -58,14 +60,16 @@ export default {
       colors: {
         ink: Object.fromEntries(Object.keys(INK_DARK).map((k) => [k, v(`ink-${k}`)])),
         accent: { DEFAULT: v("accent"), soft: v("accent-soft"), glow: v("accent-glow"), fg: v("on-accent") },
+        brand: v("brand"),
         white: v("white"),
         black: v("black"),
         ...Object.fromEntries(TONES.map((t) => [t, tokenScale(t)])),
       },
       fontFamily: {
-        sans: ["Inter", "Segoe UI", "Tahoma", "system-ui", "sans-serif"],
+        sans: ["IBM Plex Sans Arabic", "Inter", "Segoe UI", "system-ui", "sans-serif"],
         mono: ["JetBrains Mono", "Cascadia Code", "Consolas", "monospace"],
       },
+      borderRadius: { tile: "22px", shell: "30px", box: "18px" },
       // Subtle elevation instead of a neon glow.
       boxShadow: { glow: "0 1px 2px rgb(0 0 0 / .25), 0 0 0 1px rgb(var(--c-accent) / .12)" },
     },

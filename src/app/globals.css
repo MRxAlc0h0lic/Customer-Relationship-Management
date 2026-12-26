@@ -11,6 +11,25 @@ html.light {
 
 body {
   @apply bg-ink-950 text-slate-200 antialiased;
+  font-size: 15px;
+  line-height: 1.6;
+}
+/* Plan B backdrop: two soft fixed glows behind the glass shell (teal top-start, blue bottom-end). */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(40vmax 40vmax at 100% 0%, rgb(14 159 143 / 0.22), transparent 70%),
+    radial-gradient(40vmax 40vmax at 0% 100%, rgb(37 99 235 / 0.22), transparent 70%);
+}
+[dir="rtl"] body::before {
+  transform: scaleX(-1);
+}
+html.light body::before {
+  opacity: 0.45;
 }
 
 /* Theme flips are instant: no colour transitions while the class changes (see prefs.tsx). */
@@ -20,10 +39,7 @@ html.theme-switching *::after {
   transition: none !important;
 }
 
-/* Arabic: a typeface with proper Arabic shaping first; no letter-spacing on Arabic script. */
-html[lang="ar"] body {
-  font-family: "Segoe UI", Tahoma, "Noto Sans Arabic", system-ui, sans-serif;
-}
+/* Arabic: IBM Plex Sans Arabic (loaded in layout.tsx) shapes Arabic; no letter-spacing on Arabic script. */
 html[lang="ar"] .kicker,
 html[lang="ar"] .label,
 html[lang="ar"] .table-base th {
@@ -42,23 +58,44 @@ html[lang="ar"] .badge {
 }
 
 @layer components {
-  .panel {
-    @apply rounded-xl border border-ink-700 bg-ink-900;
+  /* Plan B glass surfaces */
+  .glass {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    -webkit-backdrop-filter: blur(24px) saturate(1.2);
+    backdrop-filter: blur(24px) saturate(1.2);
   }
-  html.light .panel {
-    @apply bg-ink-900 shadow-sm;
+  html.light .glass {
+    @apply border-ink-700 bg-ink-900 shadow-sm;
+  }
+  .glass-solid {
+    @apply border border-ink-700 bg-ink-900;
+  }
+  .panel {
+    @apply glass rounded-tile;
   }
   .input {
-    @apply w-full rounded-md border border-ink-600 bg-ink-850 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent/50 disabled:opacity-50;
+    @apply w-full min-h-[44px] rounded-[10px] border border-ink-600 bg-ink-850 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-accent disabled:opacity-50;
+  }
+  .input:focus-visible,
+  .btn:focus-visible {
+    outline: 3px solid rgb(var(--c-brand) / 0.45);
+    outline-offset: 1px;
   }
   .label {
     @apply mb-1 block text-[11px] font-medium uppercase tracking-wider text-slate-400;
   }
   .btn {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-40;
+    @apply inline-flex min-h-[44px] items-center justify-center gap-2 whitespace-nowrap rounded-[10px] px-4 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-40;
+  }
+  .btn-sm {
+    @apply min-h-[36px] px-3 py-1;
   }
   .btn-primary {
-    @apply btn bg-accent text-accent-fg hover:bg-accent-soft;
+    @apply btn border border-brand bg-brand text-white hover:brightness-125;
+  }
+  .btn-accent {
+    @apply btn border border-accent bg-accent text-accent-fg hover:brightness-110;
   }
   .btn-ghost {
     @apply btn border border-ink-600 text-slate-300 hover:border-accent/60 hover:text-white;
@@ -83,13 +120,71 @@ html[lang="ar"] .badge {
     @apply w-full text-start text-sm;
   }
   .table-base th {
-    @apply border-b border-ink-600 px-3 py-2 text-start text-[11px] font-medium uppercase tracking-wider text-slate-400;
+    @apply border-b border-ink-600 bg-white/[0.07] px-3 py-2.5 text-start text-[12px] font-semibold text-slate-400;
+  }
+  html.light .table-base th {
+    @apply bg-ink-800;
   }
   .table-base td {
-    @apply border-b border-ink-700/70 px-3 py-2 align-top;
+    @apply border-b border-ink-700/70 px-3 py-2.5 align-middle;
   }
-  .table-base tbody tr:hover {
-    @apply bg-ink-800/60;
+  .table-base tbody tr:hover td {
+    background: rgba(255, 255, 255, 0.07);
+  }
+  html.light .table-base tbody tr:hover td {
+    @apply bg-ink-800;
+  }
+  .table-base tbody tr[aria-selected="true"] td {
+    background: rgba(14, 159, 143, 0.12);
+  }
+  /* Ledger: the table sits in its own glass card */
+  .ledger-wrap {
+    @apply glass overflow-hidden rounded-tile;
+  }
+  .filter-box {
+    @apply glass rounded-box p-2.5;
+  }
+  .kpi-tile {
+    @apply flex min-h-[150px] flex-col gap-2.5 rounded-tile p-4 text-start transition;
+    background: var(--tc, rgb(var(--c-ink-800)));
+    color: #151a22;
+  }
+  a.kpi-tile:hover,
+  button.kpi-tile:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 14px 30px rgb(0 0 0 / 0.35);
+  }
+  .bar-row {
+    @apply grid w-full items-center gap-2 rounded-md px-1 py-1 text-start text-sm;
+    grid-template-columns: minmax(0, 9em) minmax(0, 1fr) auto;
+  }
+  a.bar-row:hover {
+    background: rgba(255, 255, 255, 0.07);
+  }
+  .bar-fill {
+    display: block;
+    height: 12px;
+    min-width: 3px;
+    border-radius: 6px;
+    background: linear-gradient(90deg, #0e9f8f, #2b8bd9);
+  }
+  [dir="rtl"] .bar-fill {
+    background: linear-gradient(270deg, #0e9f8f, #2b8bd9);
+  }
+  .status-chip {
+    @apply inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[12px] font-semibold;
+    background: color-mix(in srgb, var(--c) 22%, transparent);
+    color: color-mix(in srgb, var(--c) 70%, #fff);
+  }
+  html.light .status-chip {
+    color: color-mix(in srgb, var(--c) 80%, #000);
+  }
+  .status-chip::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--c);
   }
   .kicker {
     @apply font-mono text-[10px] uppercase tracking-[0.2em] text-accent/80;
@@ -140,10 +235,14 @@ html[lang="ar"] .badge {
     @apply mb-1 mt-5 px-3 text-[11px] font-medium text-slate-500;
   }
   .nav-item {
-    @apply relative flex items-center gap-2.5 rounded-lg px-3 py-1.5 text-slate-400 transition hover:bg-ink-800 hover:text-slate-100;
+    @apply relative flex items-center gap-2.5 rounded-[10px] px-2 py-1.5 text-slate-300 transition hover:bg-white/[0.07] hover:text-white;
   }
   .nav-item[aria-current="page"] {
-    @apply bg-ink-800 font-medium text-white;
+    @apply bg-white/10 font-semibold text-white;
+  }
+  html.light .nav-item:hover,
+  html.light .nav-item[aria-current="page"] {
+    @apply bg-ink-800;
   }
   .nav-item[aria-current="page"]::before {
     content: "";
@@ -151,7 +250,13 @@ html[lang="ar"] .badge {
     background: var(--ws, rgb(var(--c-accent)));
   }
   .nav-icon {
-    @apply w-4 shrink-0 text-center text-[13px] leading-none text-slate-500;
+    @apply grid h-[26px] w-[26px] shrink-0 place-items-center rounded-lg bg-white/[0.07] text-[13px] leading-none text-slate-400;
+  }
+  html.light .nav-icon {
+    @apply bg-ink-800;
+  }
+  .nav-count {
+    @apply ms-auto min-w-[26px] rounded-full bg-white/[0.06] px-2 text-center text-[12px] text-slate-400;
   }
   .nav-item[aria-current="page"] .nav-icon {
     color: var(--ws, rgb(var(--c-accent)));
@@ -187,3 +292,19 @@ html[lang="ar"] .badge {
   }
 }
 
+
+/* Plan B motion is decoration only: switch it off for people who ask for less motion. */
+@media (prefers-reduced-motion: reduce) {
+  .kpi-tile,
+  .drawer,
+  .auth-stage *,
+  .auth-stage *::before,
+  .auth-stage *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  a.kpi-tile:hover,
+  button.kpi-tile:hover {
+    transform: none;
+  }
+}

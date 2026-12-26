@@ -42,6 +42,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang={lang} dir={dirOf(lang)} className={theme} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: SYNC }} />
+        <meta name="theme-color" content="#0c1220" />
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
+        {/* eslint-disable-next-line @next/next/no-page-custom-font */}
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" />
       </head>
       <body className="min-h-screen font-sans">
         <PrefsProvider lang={lang} theme={theme}>
