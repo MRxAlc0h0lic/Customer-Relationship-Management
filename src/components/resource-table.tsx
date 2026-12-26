@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { filtersFromParams } from "@/lib/list-filters";
 import { RecordDrawer } from "./record-drawer";
 import { apiFetch } from "@/lib/api-client";
 import type { FieldDef } from "@/lib/resources";
@@ -74,7 +75,12 @@ export function ResourceTable({
   const [data, setData] = useState<ListResponse | null>(null);
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
-  const [filters, setFilters] = useState<Record<string, string>>(initialFilters);
+  const params = useSearchParams();
+  // Deep links from dashboard tiles/bars: ?f.<field>=<value> pre-fills select and user filters.
+  const [filters, setFilters] = useState<Record<string, string>>(() => ({
+    ...initialFilters,
+    ...filtersFromParams(params, fields.filter((f) => f.type === "select" || f.type === "user").map((f) => f.name)),
+  }));
   const [showDeleted, setShowDeleted] = useState(false);
   const [range, setRange] = useState({ from: "", to: "" });
   const [scrollTop, setScrollTop] = useState(0);
@@ -87,7 +93,6 @@ export function ResourceTable({
   const [dialog, setDialog] = useState<{ kind: "terminate" | "renew" | "convert"; row: Record<string, unknown> } | null>(null);
 
   const columns = useMemo(() => fields.filter((f) => f.list), [fields]);
-  const params = useSearchParams();
   const [drawer, setDrawer] = useState<{ row: Record<string, unknown>; labels: Record<string, Record<string, string>> } | null>(null);
   const [dense, setDense] = useState(false);
   const viewsKey = `cp_views:${company}:${resourceKey}`;
