@@ -68,6 +68,14 @@ html[lang="ar"] .badge {
   html.light .glass {
     @apply border-ink-700 bg-ink-900 shadow-sm;
   }
+  /* Unblurred glass for many small cards (kanban), cheaper than backdrop-filter */
+  .card-soft {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+  }
+  html.light .card-soft {
+    @apply border-ink-700 bg-ink-900;
+  }
   .glass-solid {
     @apply border border-ink-700 bg-ink-900;
   }
@@ -312,4 +320,11 @@ html[lang="ar"] .badge {
 /* Light theme: the sidebar is a plain white column. */
 html.light .light-sidebar {
   background: rgb(var(--c-ink-900));
+}
+
+/* Small in-table/inline buttons stay compact; full 44px height is for main actions. */
+:is(.btn, .btn-primary, .btn-accent, .btn-ghost, .btn-danger).text-xs {
+  min-height: 32px;
+  padding-block: 4px;
+  padding-inline: 10px;
 }

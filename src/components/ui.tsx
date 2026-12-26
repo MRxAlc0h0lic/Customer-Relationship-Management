@@ -22,11 +22,14 @@ const STATUS_TONES: Record<string, "slate" | "sky" | "green" | "amber" | "rose" 
   LOST: "rose", REJECTED: "rose", CANCELLED: "rose", TERMINATED: "rose", EXPIRED: "rose", VOID: "rose", DECLINED: "rose", NEGATIVE: "rose", UNQUALIFIED: "rose",
 };
 
+const TONE_HEX: Record<string, string> = { slate: "#94a3b8", sky: "#38bdf8", green: "#10b981", amber: "#f59e0b", rose: "#f43f5e", violet: "#8b5cf6" };
+
+/** Plan B status chip: tinted pill with a coloured dot. */
 export function StatusBadge({ value }: { value: unknown }) {
   const { lang } = usePrefs();
   if (value === null || value === undefined || value === "") return <span className="text-slate-600">—</span>;
   const v = String(value);
-  return <Badge tone={STATUS_TONES[v] ?? "violet"}>{statusLabel(lang, v)}</Badge>;
+  return <span className="status-chip" style={{ ["--c" as string]: TONE_HEX[STATUS_TONES[v] ?? "violet"] }}>{statusLabel(lang, v)}</span>;
 }
 
 export function Modal({ open, onClose, title, children, wide }: { open: boolean; onClose: () => void; title: string; children: ReactNode; wide?: boolean }) {
@@ -40,9 +43,9 @@ export function Modal({ open, onClose, title, children, wide }: { open: boolean;
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/70 p-4 pt-16" onMouseDown={onClose}>
-      <div className={`panel w-full ${wide ? "max-w-4xl" : "max-w-xl"} shadow-glow`} onMouseDown={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={title}>
-        <div className="flex items-center justify-between border-b border-ink-600 px-5 py-3">
-          <h2 className="text-sm font-semibold text-white">{title}</h2>
+      <div className={`glass-solid w-full rounded-tile ${wide ? "max-w-4xl" : "max-w-xl"} shadow-2xl`} onMouseDown={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={title}>
+        <div className="flex items-center justify-between border-b border-ink-600 px-5 py-3.5">
+          <h2 className="text-base font-bold text-white">{title}</h2>
           <button className="text-slate-400 hover:text-white" onClick={onClose} aria-label={t("ui.close")}>✕</button>
         </div>
         <div className="p-5">{children}</div>
@@ -66,7 +69,7 @@ export function PageHeader({ kicker, title, subtitle, actions }: { kicker?: stri
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div>
         {kicker && <div className="kicker mb-1">{kicker}</div>}
-        <h1 className="text-xl font-semibold text-white">{title}</h1>
+        <h1 className="text-[clamp(22px,3vw,30px)] font-bold leading-tight text-white">{title}</h1>
         {subtitle && <div className="mt-1 text-sm text-slate-400">{subtitle}</div>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}

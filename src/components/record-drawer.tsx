@@ -110,7 +110,7 @@ export function RecordDrawer({
   return (
     <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label={title}>
       <div className="absolute inset-0 bg-black/40 backdrop-blur-[1px]" onClick={onClose} />
-      <aside className="drawer absolute inset-y-0 end-0 flex w-full max-w-2xl flex-col border-s border-ink-600 bg-ink-900 shadow-2xl">
+      <aside className="drawer absolute inset-y-0 end-0 flex w-full max-w-2xl flex-col rounded-s-tile border-s border-ink-600 bg-ink-900 shadow-2xl">
         <header className="flex items-start justify-between gap-3 border-b border-ink-700 px-6 py-4">
           <div className="min-w-0">
             <div className="kicker">{t("drawer.record")}</div>

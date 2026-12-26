@@ -255,7 +255,7 @@ export function ResourceTable({
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="filter-box flex flex-wrap items-center gap-2">
         <input className="input max-w-xs" placeholder={t("t.search")} value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} aria-label={t("t.searchAria")} />
         {filterField && (filterField.options?.length ?? 0) > 7 && (
           <select className="input max-w-[180px]" value={filters[filterField.name] ?? ""} onChange={(e) => { setFilters((p) => ({ ...p, [filterField.name]: e.target.value })); setPage(1); }} aria-label={fieldLabel(lang, filterField.label)}>
@@ -318,7 +318,7 @@ export function ResourceTable({
         )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="filter-box flex flex-wrap items-center gap-2">
         <label className="flex items-center gap-1 text-xs text-slate-400">
           {t("t.created")}
           <input type="date" className="input !w-auto !py-1" value={range.from} onChange={(e) => { setRange((r) => ({ ...r, from: e.target.value })); setPage(1); }} aria-label={t("t.from")} />
@@ -345,7 +345,7 @@ export function ResourceTable({
 
       <div
         ref={scroller}
-        className="panel overflow-x-auto"
+        className="ledger-wrap overflow-x-auto"
         style={large ? { maxHeight: VIEW_H, overflowY: "auto" } : undefined}
         onScroll={large ? onScroll : undefined}
       >
@@ -364,7 +364,7 @@ export function ResourceTable({
             <tbody>
               {win.top > 0 && <tr aria-hidden style={{ height: win.top }} />}
               {data.rows.slice(win.start, win.end).map((row) => (
-                <tr key={row.id as string} className={`${row.deletedAt ? "opacity-50" : ""} ${large ? "whitespace-nowrap" : ""}`} style={large ? { height: ROW_H } : undefined}>
+                <tr key={row.id as string} aria-selected={drawer?.row.id === row.id ? true : undefined} className={`${row.deletedAt ? "opacity-50" : ""} ${large ? "whitespace-nowrap" : ""}`} style={large ? { height: ROW_H } : undefined}>
                   {columns.map((c, i) =>
                     i === 0 && !row.deletedAt ? (
                       <td key={c.name}>

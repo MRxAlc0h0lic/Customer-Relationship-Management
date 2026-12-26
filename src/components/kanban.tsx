@@ -84,7 +84,7 @@ export function Kanban({ company, canEdit, isFounder }: { company: string; canEd
                       draggable={movable}
                       onDragStart={(e) => { e.dataTransfer.setData("text/deal", d.id); setDragging(d.id); }}
                       onDragEnd={() => setDragging(null)}
-                      className={`rounded-lg border border-ink-600 bg-ink-850 p-3 text-sm ${movable ? "cursor-grab hover:border-accent/50" : "opacity-80"}`}
+                      className={`card-soft rounded-box p-3 text-sm transition ${movable ? "cursor-grab hover:-translate-y-0.5 hover:border-accent/50 hover:shadow-lg" : "opacity-80"}`}
                     >
                       <div className="flex items-start justify-between gap-2">
                         <span dir="auto" className="font-medium text-slate-100">{d.title}</span>
