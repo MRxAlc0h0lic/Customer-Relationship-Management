@@ -4,7 +4,7 @@ import { NextResponse, type NextRequest } from "next/server";
 // suspension, RBAC, tenant scope) run server-side on every request in src/server/http.ts.
 // "/" is the public company launcher; picking a company leads to /login?company=<slug>.
 const PUBLIC_EXACT = ["/"];
-const PUBLIC_PREFIX = ["/login", "/signup", "/api/auth/login", "/api/auth/signup", "/api/mobile/login", "/_next", "/favicon"];
+const PUBLIC_PREFIX = ["/login", "/signup", "/api/auth/login", "/api/auth/signup", "/api/mobile/login", "/brands/", "/_next", "/favicon"];
 
 export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;

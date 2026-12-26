@@ -71,4 +71,8 @@ describe("mobile API (bearer sessions)", () => {
     expect(middleware(req("/api/mobile/login", { method: "POST" })).status).not.toBe(401);
     expect(middleware(req("/api/mobile/me")).status).toBe(401);
   });
+
+  it("company logos are public (the launcher and sign-in pages show them before sign-in)", () => {
+    expect(middleware(req("/brands/plan-b.png")).status).toBe(200);
+  });
 });
