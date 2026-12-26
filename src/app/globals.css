@@ -493,6 +493,9 @@ html.light .auth-stage .ring { border-color: #0b3a8226; }
   background: radial-gradient(120% 120% at 30% 20%, #16213a 0%, #0c1220 70%);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08), 0 6px 18px -8px var(--tc);
 }
+.brand-tile.light {
+  background: radial-gradient(120% 120% at 30% 20%, #ffffff 0%, #e6ebf5 75%);
+}
 .brand-tile img {
   width: 88%;
   height: 88%;

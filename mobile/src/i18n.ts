@@ -10,9 +10,9 @@ const T = {
   signOut: ["Sign out", "تسجيل الخروج"],
   network: ["Can't reach the server. Check the Wi-Fi and the server address.", "مش قادر أوصل للسيرفر. اتأكد من الواي فاي وعنوان السيرفر."],
   resetFirst: ["Change your password on the website first, then sign in here.", "غيّر كلمة المرور من الموقع الأول، وبعدين ادخل هنا."],
-  enrolTitle: ["Set up your fingerprint", "سجّل بصمتك"],
+  enrolTitle: ["Set up fingerprint or Face ID", "سجّل بصمتك أو بصمة وجهك"],
   enrolBody: ["Attendance on this phone needs your fingerprint (or face). It never leaves the phone.", "الحضور من الموبايل ده محتاج بصمتك (أو وشّك). البصمة مش بتخرج من الموبايل."],
-  enrolBtn: ["Use my fingerprint", "استخدم بصمتي"],
+  enrolBtn: ["Use fingerprint / Face ID", "استخدم البصمة / الوجه"],
   noBiometric: ["Add a fingerprint or face unlock in the phone's settings first.", "ضيف بصمة أو فتح بالوش من إعدادات الموبايل الأول."],
   prompt: ["Confirm it's you", "أكّد إنك إنت"],
   locNeeded: ["Location permission is needed to clock in at the office.", "لازم تسمح بالموقع عشان تسجل حضور في الشركة."],
@@ -30,7 +30,7 @@ const T = {
   history: ["Recent shifts", "آخر الورديات"],
   none: ["No shifts yet", "لسه مفيش ورديات"],
   refresh: ["Refresh", "تحديث"],
-  keyLost: ["The fingerprint key changed on this phone. Set it up again.", "مفتاح البصمة اتغير على الموبايل ده. سجّلها تاني."],
+  keyLost: ["Your fingerprint / Face ID changed on this phone. Set it up again.", "البصمة أو الوجه اتغيروا على الموبايل ده. سجّلهم تاني."],
 } as const;
 
 export function t(k: keyof typeof T, vars: Record<string, string | number> = {}) {

@@ -14,10 +14,11 @@ describe("company brand assets", () => {
     const slugs = Object.values(COMPANY_META).map((m) => m.slug).sort();
     expect(BRAND_ASSETS.map((b) => b.slug).sort()).toEqual(slugs);
     for (const b of BRAND_ASSETS) expect(b.logo).toBe(`/brands/${b.slug}.png`);
+    expect(BRAND_ASSETS.filter((b) => b.light).map((b) => b.slug).sort()).toEqual(["his", "lead-events"]);
   });
 
   it("the supplied logos exist on disk", () => {
-    for (const slug of ["plan-b", "vibes", "lead-organization"]) {
+    for (const slug of ["plan-b", "vibes", "lead-organization", "pixel-studio", "lead-events", "his", "lead-group"]) {
       expect(readFileSync(path.resolve(__dirname, "..", "public/brands", `${slug}.png`)).subarray(1, 4).toString()).toBe("PNG");
     }
   });

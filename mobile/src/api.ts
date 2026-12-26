@@ -3,7 +3,8 @@ import * as SecureStore from "expo-secure-store";
 
 const TOKEN = "planb.token";
 const SERVER = "planb.server";
-export const DEFAULT_SERVER = String((Constants.expoConfig?.extra as { apiUrl?: string } | undefined)?.apiUrl ?? "");
+// Release builds set EXPO_PUBLIC_API_URL (eas.json); the test build falls back to app.json extra.apiUrl.
+export const DEFAULT_SERVER = String(process.env.EXPO_PUBLIC_API_URL || ((Constants.expoConfig?.extra as { apiUrl?: string } | undefined)?.apiUrl ?? ""));
 
 export async function server() {
   return (await SecureStore.getItemAsync(SERVER)) || DEFAULT_SERVER;

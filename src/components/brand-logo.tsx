@@ -16,7 +16,7 @@ export function BrandLogo({ slug, size = 40, className = "", decorative = false 
   }, []);
   const style = { width: size, height: size, ["--tc" as string]: b?.color ?? "#2563eb" };
   return (
-    <span className={`brand-tile ${className}`} style={style} aria-hidden={decorative || undefined}>
+    <span className={`brand-tile ${b?.light ? "light" : ""} ${className}`} style={style} aria-hidden={decorative || undefined}>
       {b && !failed ? (
         // eslint-disable-next-line @next/next/no-img-element -- tiny static asset; works in the static export too
         <img ref={check} src={publicUrl(b.logo)} alt={decorative ? "" : b.name} width={size} height={size} draggable={false} onError={() => setFailed(true)} />
