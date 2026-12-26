@@ -8,7 +8,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const sp = await searchParams;
   const company = await publicCompany(sp.company);
   return (
-    <AuthStage color={company?.color}>
+    <AuthStage color={company?.color} company={company?.slug}>
       <LoginForm company={company} next={sp.next ?? null} />
     </AuthStage>
   );

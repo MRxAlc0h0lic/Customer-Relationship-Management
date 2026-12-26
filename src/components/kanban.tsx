@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api-client";
 import { compact, date } from "@/lib/format";
 import { Badge, ErrorNote } from "./ui";
+import { CompanyLogoLoader } from "./company-logo-loader";
 
 interface Stage { id: string; name: string; color: string; probability: number; isWon: boolean; isLost: boolean }
 interface Deal { id: string; title: string; value: number; currency: string; stageId: string; status: string; isFrozen: boolean; ownerId: string | null; ownerName: string | null; expectedCloseDate: string | null; contactId: string | null; contact: { firstName: string; lastName: string | null } | null }
@@ -40,7 +41,7 @@ export function Kanban({ company, canEdit, isFounder }: { company: string; canEd
     }
   }
 
-  if (!board) return <div className="text-sm text-slate-500">Loading board…</div>;
+  if (!board) return <CompanyLogoLoader slug={company} label="Loading board…" />;
   if (!board.pipeline) return <div className="text-sm text-slate-500">No pipeline configured. An admin can create one in Settings.</div>;
 
   return (

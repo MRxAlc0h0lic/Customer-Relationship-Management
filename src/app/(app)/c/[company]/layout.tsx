@@ -10,6 +10,7 @@ import { AppShell } from "@/components/shell/app-shell";
 import { shellData } from "@/server/shell";
 import { companyFeed } from "@/server/services/dashboard";
 import { ActivityFeed } from "@/components/dash";
+import { BrandLogo } from "@/components/brand-logo";
 
 export default async function CompanyLayout({ children, params }: { children: React.ReactNode; params: Promise<{ company: string }> }) {
   const { company } = await params;
@@ -44,9 +45,9 @@ export default async function CompanyLayout({ children, params }: { children: Re
   const [shell, feed] = await Promise.all([shellData(), companyFeed(ctx)]);
   const brand = (
           <div className="rounded-box border border-white/10 bg-white/[0.04] p-3">
-            <div className="flex items-center gap-2">
-              <span className="h-2.5 w-2.5 rounded-full" style={{ background: ctx.company.color, boxShadow: `0 0 12px ${ctx.company.color}` }} />
-              <span className="font-semibold text-white" dir="ltr">{ctx.company.name}</span>
+            <div className="flex items-center gap-2.5">
+              <BrandLogo slug={ctx.company.slug} size={40} decorative />
+              <span className="font-semibold text-white" dir="ltr" style={{ textShadow: `0 0 18px ${ctx.company.color}66` }}>{ctx.company.name}</span>
             </div>
             {ctx.company.legalName && ctx.company.legalName !== ctx.company.name && <div className="mt-0.5 text-xs text-slate-400" dir="ltr">{ctx.company.legalName}</div>}
             <div className="mt-2 flex flex-wrap gap-1">

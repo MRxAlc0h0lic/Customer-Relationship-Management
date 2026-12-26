@@ -5,6 +5,7 @@ import { apiFetch } from "@/lib/api-client";
 import { APP_TIME_ZONE } from "@/lib/format";
 import { usePrefs } from "./prefs";
 import { Badge, Empty, ErrorNote, Stat } from "./ui";
+import { CompanyLogoLoader } from "./company-logo-loader";
 
 type Method = "PASSKEY_BIOMETRIC" | "DEVICE_PIN";
 type Status = "ON_TIME" | "LATE" | "CHECKED_OUT" | "MANUAL_OVERRIDE";
@@ -261,7 +262,7 @@ export function AttendancePanel({ company, isAdmin = false }: { company?: string
   const ruleCompany = data?.open ? (data.open.company ? companyOf(data.open.company.slug) : null) : companyOf(tag);
   const rules: Rules | null = ruleCompany?.rules ?? null;
 
-  if (!data) return error ? <ErrorNote error={error} /> : <div className="panel p-6 text-sm text-slate-400">{t("att.loading")}</div>;
+  if (!data) return error ? <ErrorNote error={error} /> : <div className="panel"><CompanyLogoLoader label={t("att.loading")} /></div>;
 
   const { open, credentials } = data;
   const enrolled = credentials.length > 0;

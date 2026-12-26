@@ -8,6 +8,7 @@ import { statusLabel, type MessageKey } from "@/lib/i18n";
 import { RecordForm, invalidateOptions } from "./record-form";
 import { Badge, Empty, ErrorNote, Modal } from "./ui";
 import { usePrefs } from "./prefs";
+import { CompanyLogoLoader } from "./company-logo-loader";
 
 type Bucket = "overdue" | "today" | "upcoming" | "completed";
 const BUCKETS: Bucket[] = ["overdue", "today", "upcoming", "completed"];
@@ -216,7 +217,7 @@ export function TasksBoard(props: {
       <ErrorNote error={error} />
 
       {!data ? (
-        <div className="panel p-6 text-sm text-slate-500">{t("t.loading")}</div>
+        <div className="panel"><CompanyLogoLoader label={t("t.loading")} /></div>
       ) : rows.length === 0 ? (
         <Empty>{t(bucket === "overdue" ? "task.emptyOverdue" : bucket === "completed" ? "task.emptyDone" : "task.empty")}</Empty>
       ) : (

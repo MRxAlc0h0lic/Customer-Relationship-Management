@@ -480,3 +480,73 @@ html.light .auth-stage .ring { border-color: #0b3a8226; }
   .auth-card,
   .auth-stage .orb { animation: none !important; }
 }
+
+/* ───────── Company logos (public/brands/<slug>.png) ───────── */
+/* Navy tile in both themes: some logos have white lettering. */
+.brand-tile {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 28%;
+  background: radial-gradient(120% 120% at 30% 20%, #16213a 0%, #0c1220 70%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08), 0 6px 18px -8px var(--tc);
+}
+.brand-tile img {
+  width: 88%;
+  height: 88%;
+  object-fit: contain;
+}
+.brand-initial {
+  color: var(--tc);
+  font-weight: 800;
+  line-height: 1;
+}
+
+/* Logo loader: one logo breathing, or the six cross-fading in turn (2s each). */
+.logo-loader {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 28px 12px;
+}
+.logo-loader-stage {
+  position: relative;
+}
+.logo-loader-item {
+  position: absolute;
+  inset: 0;
+}
+.logo-loader-stage.single .logo-loader-item {
+  animation: logo-breathe 1.6s ease-in-out infinite;
+}
+.logo-loader-stage.cycle .logo-loader-item {
+  opacity: 0;
+  animation: logo-cycle calc(var(--n) * 2s) ease-in-out infinite;
+  animation-delay: calc(var(--i) * 2s);
+}
+@keyframes logo-breathe {
+  0%, 100% { transform: scale(0.94); opacity: 0.75; }
+  50% { transform: scale(1.04); opacity: 1; }
+}
+/* Visible for 1/n of the cycle, with a short morph (scale + blur) in and out. */
+@keyframes logo-cycle {
+  0% { opacity: 0; transform: scale(0.8) rotate(-8deg); filter: blur(6px); }
+  4% { opacity: 1; transform: scale(1) rotate(0); filter: blur(0); }
+  13% { opacity: 1; transform: scale(1) rotate(0); filter: blur(0); }
+  17% { opacity: 0; transform: scale(1.15) rotate(8deg); filter: blur(6px); }
+  100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .logo-loader-stage .logo-loader-item { animation: none !important; }
+  .logo-loader-stage.cycle .logo-loader-item { opacity: 0; }
+  .logo-loader-stage.cycle .logo-loader-item:first-child { opacity: 1; }
+}
+
+/* Company workspace accent: a thin company-colour edge on top of the shell. */
+.shell-accent {
+  box-shadow: inset 0 3px 0 0 var(--company-accent);
+}

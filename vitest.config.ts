@@ -19,6 +19,8 @@ if (!testDb) throw new Error("TEST_DATABASE_URL is not set (see .env.example)");
 process.env.TEST_DATABASE_URL = testDb;
 
 export default defineConfig({
+  // Component tests render with react-dom/server; use the automatic JSX runtime like Next does.
+  esbuild: { jsx: "automatic" },
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "src"),

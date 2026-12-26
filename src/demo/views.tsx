@@ -26,6 +26,8 @@ import { loadDemo, resetDemo } from "./store";
 import { handleDemo } from "./api";
 import { DEMO_NOTICE } from "./install";
 import type { DemoCompany } from "./data";
+import { BrandLogo } from "@/components/brand-logo";
+import { CompanyLogoLoader } from "@/components/company-logo-loader";
 
 const FOUNDER_PERMS = { create: true, update: true, delete: true, approve: true, isFounder: true, isAdmin: true, export: true };
 
@@ -38,7 +40,7 @@ export function DemoRoot({ children }: { children: ReactNode }) {
     const html = document.documentElement;
     setPrefs({ lang: html.lang === "ar" ? "ar" : "en", theme: html.classList.contains("light") ? "light" : "dark" });
   }, []);
-  if (!prefs) return <div className="flex min-h-screen items-center justify-center text-sm text-slate-500">Loading preview…</div>;
+  if (!prefs) return <CompanyLogoLoader className="min-h-screen" label="Loading preview…" />;
   return (
     <PrefsProvider lang={prefs.lang} theme={prefs.theme}>
       <DemoBanner />
@@ -336,9 +338,9 @@ export function DemoCompanyLayout({ slug, children }: { slug: string; children: 
   return (
     <AppShell user={demoUser()} companies={topBarCompanies()} current={c.slug} nav={items} brand={
           <div className="rounded-box border border-white/10 bg-white/[0.04] p-3">
-            <div className="flex items-center gap-2">
-              <span className="h-2.5 w-2.5 rounded-full" style={{ background: c.color, boxShadow: `0 0 12px ${c.color}` }} />
-              <span className="font-semibold text-white" dir="ltr">{c.name}</span>
+            <div className="flex items-center gap-2.5">
+              <BrandLogo slug={c.slug} size={40} decorative />
+              <span className="font-semibold text-white" dir="ltr" style={{ textShadow: `0 0 18px ${c.color}66` }}>{c.name}</span>
             </div>
             {c.legalName && c.legalName !== c.name && <div className="mt-0.5 text-xs text-slate-400" dir="ltr">{c.legalName}</div>}
             <div className="mt-2 flex flex-wrap gap-1">

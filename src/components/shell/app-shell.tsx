@@ -52,8 +52,13 @@ export function AppShell({
     return () => document.removeEventListener("keydown", k);
   }, [open]);
 
+  // Company workspace accent: a thin company-colour edge on the shell (none on personal / tower pages).
+  const wsColor = companies.find((c) => c.slug === current)?.color;
   return (
-    <div className="glass mx-auto my-0 min-h-screen max-w-[1500px] lg:my-[clamp(10px,2.5vw,32px)] lg:min-h-[calc(100vh-2*clamp(10px,2.5vw,32px))] lg:rounded-shell" style={{ ["--ws" as string]: companies.find((c) => c.slug === current)?.color }}>
+    <div
+      className={`glass mx-auto my-0 min-h-screen max-w-[1500px] lg:my-[clamp(10px,2.5vw,32px)] lg:min-h-[calc(100vh-2*clamp(10px,2.5vw,32px))] lg:rounded-shell ${wsColor ? "shell-accent" : ""}`}
+      style={{ ["--ws" as string]: wsColor, ["--company-accent" as string]: wsColor }}
+    >
       {/* Phone / tablet header */}
       <div className="flex items-center gap-3 border-b border-white/10 px-4 py-3 lg:hidden">
         <button ref={menuRef} type="button" className="icon-btn" onClick={() => setOpen(true)} aria-expanded={open} aria-controls="app-sidebar" aria-label={t("shell.menu")} title={t("shell.menu")}>

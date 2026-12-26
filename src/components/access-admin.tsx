@@ -5,6 +5,7 @@ import { ROLE_LABELS } from "@/lib/rbac";
 import { dateTime } from "@/lib/format";
 import { emailTypoHint } from "@/lib/email-hints";
 import { Badge, Empty, ErrorNote, Modal } from "./ui";
+import { CompanyLogoLoader } from "./company-logo-loader";
 
 const ROLES = ["COMPANY_ADMIN", "LEADER", "SALES", "ORGANIZER", "VIEWER"] as const;
 type Role = (typeof ROLES)[number];
@@ -121,7 +122,7 @@ export function AccessAdmin({ company, companyName, isFounder, selfId }: { compa
         <h2 className="kicker mb-2">members · {data?.members.length ?? "…"}</h2>
         <div className="panel overflow-x-auto">
           {!data ? (
-            <div className="p-6 text-sm text-slate-500">Loading…</div>
+            <CompanyLogoLoader label="Loading…" />
           ) : data.members.length === 0 ? (
             <div className="p-4"><Empty>No members yet.</Empty></div>
           ) : (

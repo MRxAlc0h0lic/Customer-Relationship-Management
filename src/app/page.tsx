@@ -12,6 +12,7 @@ import { AuthStage } from "@/components/auth-stage";
 import { PersonalShell } from "@/components/shell/personal-shell";
 import { isDatabaseError, logDatabaseError } from "@/server/errors";
 import { SystemNotice } from "@/components/system-notice";
+import { BrandLogo } from "@/components/brand-logo";
 
 export const dynamic = "force-dynamic";
 
@@ -109,7 +110,7 @@ export default async function LauncherPage() {
                   </div>
                 </div>
                 <div className="mt-3 flex items-center gap-2">
-                  <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: c.color, boxShadow: `0 0 10px ${c.color}` }} />
+                  <BrandLogo slug={c.slug} size={44} decorative />
                   <h2 className="text-lg font-semibold leading-tight text-white" dir="ltr">{title}</h2>
                 </div>
                 <p className="mt-1.5 text-sm text-slate-400">{taglineFor(lang, c.kind, meta.tagline)}</p>

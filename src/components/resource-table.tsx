@@ -12,6 +12,7 @@ import { Badge, Empty, ErrorNote, Modal, StatusBadge } from "./ui";
 import { usePrefs } from "./prefs";
 import { fieldLabel, statusLabel, type T } from "@/lib/i18n";
 import { RESOURCES } from "@/lib/resources";
+import { CompanyLogoLoader } from "./company-logo-loader";
 
 export interface TablePerms {
   create: boolean;
@@ -350,7 +351,7 @@ export function ResourceTable({
         onScroll={large ? onScroll : undefined}
       >
         {!data ? (
-          <div className="p-6 text-sm text-slate-500">{t("t.loading")}</div>
+          <CompanyLogoLoader label={t("t.loading")} />
         ) : data.rows.length === 0 ? (
           <div className="p-4"><Empty>{t("t.empty")}</Empty></div>
         ) : (

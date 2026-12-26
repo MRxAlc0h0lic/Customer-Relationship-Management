@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 export default async function SignupPage({ searchParams }: { searchParams: Promise<{ company?: string }> }) {
   const company = await publicCompany((await searchParams).company);
   return (
-    <AuthStage color={company?.color}>
+    <AuthStage color={company?.color} company={company?.slug}>
       <SignupForm company={company} />
     </AuthStage>
   );

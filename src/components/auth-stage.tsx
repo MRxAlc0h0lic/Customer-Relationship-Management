@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { PrefControls } from "./prefs";
+import { BrandLogo } from "@/components/brand-logo";
 
 // Fixed positions so server and client render the same decoration (no Math.random).
 const DOTS = [
@@ -11,7 +12,7 @@ const DOTS = [
  * dashed ring behind a centred glass card. CSS only (see `.auth-stage` in globals.css); all of it is
  * decoration (aria-hidden) and stops under prefers-reduced-motion.
  */
-export function AuthStage({ children, color, corner, wide = false }: { children: ReactNode; color?: string; corner?: ReactNode; /** Wide stage for the public company launcher. */ wide?: boolean }) {
+export function AuthStage({ children, color, company, corner, wide = false }: { children: ReactNode; color?: string; /** Company slug: its logo replaces the generic orb. */ company?: string; corner?: ReactNode; /** Wide stage for the public company launcher. */ wide?: boolean }) {
   return (
     <div className="auth-stage" style={color ? { ["--stage-accent" as string]: color } : undefined}>
       <div className="auth-deco" aria-hidden>
@@ -37,7 +38,8 @@ export function AuthStage({ children, color, corner, wide = false }: { children:
         <PrefControls />
       </div>
       <div className={`stage ${wide ? "wide" : ""}`}>
-        {!wide && <span className="orb" aria-hidden>
+        {!wide && company && <BrandLogo slug={company} size={76} className="mx-auto mb-5" decorative />}
+        {!wide && !company && <span className="orb" aria-hidden>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M12 3v18M5 8l7-5 7 5M7 21h10" />
           </svg>
