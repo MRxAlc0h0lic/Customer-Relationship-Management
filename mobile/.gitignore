@@ -43,3 +43,6 @@ yarn-error.*
 # Generated native projects (Continuous Native Generation)
 /android
 /ios
+
+# Template-created Claude settings (not part of the app)
+/.claude
