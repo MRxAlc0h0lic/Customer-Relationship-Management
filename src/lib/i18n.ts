@@ -18,7 +18,7 @@ export const dirOf = (lang: Lang) => (lang === "ar" ? "rtl" : "ltr");
 
 const en = {
   // chrome
-  "brand": "Control Tower CRM",
+  "brand": "Lead Group",
   "nav.launcher": "All companies",
   "nav.tower": "Founder Tower",
   "nav.signIn": "Sign in",
@@ -496,7 +496,7 @@ const en = {
 export type MessageKey = keyof typeof en;
 
 const ar: Record<MessageKey, string> = {
-  "brand": "كنترول تاور CRM",
+  "brand": "Lead Group",
   "nav.launcher": "كل الشركات",
   "nav.tower": "برج المؤسس",
   "nav.signIn": "تسجيل الدخول",

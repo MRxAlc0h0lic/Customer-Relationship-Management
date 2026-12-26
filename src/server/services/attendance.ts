@@ -39,7 +39,7 @@ import { APP_TIME_ZONE } from "@/lib/format";
 export const METHODS = ["PASSKEY_BIOMETRIC", "DEVICE_PIN"] as const;
 export type Method = (typeof METHODS)[number];
 const CHALLENGE_TTL_MS = 5 * 60 * 1000;
-const RP_NAME = "Control Tower CRM";
+const RP_NAME = "Lead Group";
 
 // ───────────── Time helpers (business time zone) ─────────────
 

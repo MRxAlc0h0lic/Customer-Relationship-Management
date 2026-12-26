@@ -5,8 +5,8 @@ import "./globals.css";
 
 // Root layout of the static GitHub Pages preview (STATIC_EXPORT=true only; see next.config.mjs).
 export const metadata: Metadata = {
-  title: { default: "Control Tower CRM — preview", template: "%s · Control Tower CRM preview" },
-  description: "Static preview of Control Tower CRM with demo data for the six group companies.",
+  title: { default: "Lead Group — preview", template: "%s · Lead Group preview" },
+  description: "Static preview of Lead Group with demo data for the six group companies.",
   robots: { index: false, follow: false },
 };
 

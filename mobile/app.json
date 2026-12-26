@@ -1,15 +1,19 @@
 {
   "expo": {
-    "name": "Plan B Attendance",
-    "slug": "planb-attendance",
+    "name": "Lead Group",
+    "slug": "lead-group",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "backgroundColor": "#0c1220",
-    "splash": { "backgroundColor": "#0c1220" },
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0c1220"
+    },
     "ios": {
-      "bundleIdentifier": "eg.planb.attendance",
+      "bundleIdentifier": "com.leadgroup.app",
       "supportsTablet": false,
       "infoPlist": {
         "NSFaceIDUsageDescription": "Your face confirms it's you when you clock in or out. / وشّك بيأكد إنك إنت لما تسجل حضور أو انصراف.",
@@ -17,22 +21,46 @@
       }
     },
     "android": {
-      "package": "eg.planb.attendance",
+      "package": "com.leadgroup.app",
       "versionCode": 1,
       "adaptiveIcon": {
-        "backgroundColor": "#0c1220",
+        "backgroundColor": "#f06c38",
         "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
+        "backgroundImage": "./assets/android-icon-background.png"
       },
-      "permissions": ["ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "USE_BIOMETRIC", "USE_FINGERPRINT"],
-      "blockedPermissions": ["ACCESS_BACKGROUND_LOCATION"],
+      "permissions": [
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION",
+        "USE_BIOMETRIC",
+        "USE_FINGERPRINT"
+      ],
+      "blockedPermissions": [
+        "ACCESS_BACKGROUND_LOCATION"
+      ],
       "predictiveBackGestureEnabled": false
     },
     "plugins": [
-      ["expo-secure-store", { "faceIDPermission": "Your face confirms it's you when you clock in or out. / وشّك بيأكد إنك إنت لما تسجل حضور أو انصراف." }],
-      ["expo-location", { "locationWhenInUsePermission": "Your location is checked against the office when you clock in or out. / بنراجع موقعك مع مكان الشركة لما تسجل حضور أو انصراف.", "isAndroidBackgroundLocationEnabled": false }],
-      ["expo-build-properties", { "android": { "usesCleartextTraffic": true } }]
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": "Your face confirms it's you when you clock in or out. / وشّك بيأكد إنك إنت لما تسجل حضور أو انصراف."
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Your location is checked against the office when you clock in or out. / بنراجع موقعك مع مكان الشركة لما تسجل حضور أو انصراف.",
+          "isAndroidBackgroundLocationEnabled": false
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true
+          }
+        }
+      ]
     ],
     "extra": {
       "apiUrl": "http://192.168.1.54:3000"

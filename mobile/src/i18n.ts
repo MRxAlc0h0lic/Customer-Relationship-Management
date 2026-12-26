@@ -2,7 +2,7 @@ const ar = Intl.DateTimeFormat().resolvedOptions().locale.toLowerCase().startsWi
 export const isAr = ar;
 
 const T = {
-  title: ["Plan B Attendance", "حضور Plan B"],
+  title: ["Lead Group", "Lead Group"],
   server: ["Server address", "عنوان السيرفر"],
   email: ["Email", "البريد الإلكتروني"],
   password: ["Password", "كلمة المرور"],

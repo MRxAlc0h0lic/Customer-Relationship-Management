@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 // Edge gate: only checks that a session cookie exists. The real checks (validity, expiry,
 // suspension, RBAC, tenant scope) run server-side on every request in src/server/http.ts.
 // "/" is the public company launcher; picking a company leads to /login?company=<slug>.
-const PUBLIC_EXACT = ["/"];
+const PUBLIC_EXACT = ["/", "/icon.png", "/apple-icon.png"];
 const PUBLIC_PREFIX = ["/login", "/signup", "/api/auth/login", "/api/auth/signup", "/api/mobile/login", "/brands/", "/_next", "/favicon"];
 
 export function middleware(req: NextRequest) {

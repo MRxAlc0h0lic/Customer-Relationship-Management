@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Platform, Pressable, RefreshControl, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Image, Platform, Pressable, RefreshControl, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import * as LocalAuthentication from "expo-local-authentication";
 import { ApiError, call, DEFAULT_SERVER, getToken, server, setServer, setToken } from "./src/api";
@@ -260,9 +260,7 @@ function Home({ me, reload, onSignOut, onKeyLost }: { me: Me; reload: () => Prom
 function Brand() {
   return (
     <View style={s.brand}>
-      <View style={s.logo}>
-        <Text style={s.logoText}>B</Text>
-      </View>
+      <Image source={require("./assets/icon.png")} style={s.logo} accessibilityIgnoresInvertColors />
       <Text style={s.brandText}>{t("title")}</Text>
     </View>
   );
@@ -289,8 +287,7 @@ const s = StyleSheet.create({
   page: { flex: 1, backgroundColor: C.page },
   pad: { padding: 18, paddingTop: Platform.OS === "android" ? 44 : 18, gap: 16 },
   brand: { flexDirection: isAr ? "row-reverse" : "row", alignItems: "center", gap: 10, marginBottom: 4 },
-  logo: { width: 40, height: 40, borderRadius: 12, backgroundColor: C.brand, alignItems: "center", justifyContent: "center" },
-  logoText: { color: "#fff", fontWeight: "800", fontSize: 20 },
+  logo: { width: 40, height: 40, borderRadius: 12 },
   brandText: { color: C.text, fontSize: 20, fontWeight: "700" },
   card: { backgroundColor: C.card, borderColor: C.line, borderWidth: 1, borderRadius: 22, padding: 18, gap: 10 },
   h1: { color: C.text, fontSize: 22, fontWeight: "700" },

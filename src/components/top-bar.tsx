@@ -7,6 +7,7 @@ import { ROLE_LABELS, type EffectiveRole } from "@/lib/rbac";
 import { PrefControls, usePrefs } from "./prefs";
 import { UserMenu } from "./user-menu";
 import { WorkspaceSwitcher } from "./workspace-switcher";
+import { publicUrl } from "@/lib/brand-assets";
 
 export interface TopBarCompany {
   slug: string;
@@ -20,16 +21,13 @@ export interface TopBarCompany {
   hasAccounts?: boolean;
 }
 
-/** Brand mark + "Control Tower CRM" wordmark (`full` always shows the name; `color` tints the mark). */
+/** Lead Group icon + name (`full` always shows the name; `color` adds a glow in the active company colour). */
 export function Wordmark({ compact = false, full = false, color }: { compact?: boolean; full?: boolean; color?: string }) {
   const { t } = usePrefs();
   return (
     <Link href="/" className="flex shrink-0 items-center gap-2" aria-label={t("brand")} title={t("brand")}>
-      <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent text-accent-fg shadow-glow" style={color ? { background: color } : undefined} aria-hidden>
-        <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M12 3v18M5 8l7-5 7 5M7 21h10" />
-        </svg>
-      </span>
+      {/* eslint-disable-next-line @next/next/no-img-element -- small static asset; works in the static export too */}
+      <img src={publicUrl("/brands/lead-group.png")} alt="" width={36} height={36} className="h-9 w-9 rounded-xl" style={color ? { boxShadow: `0 0 16px -4px ${color}` } : undefined} aria-hidden />
       {!compact && <span className={`${full ? "inline" : "hidden lg:inline"} whitespace-nowrap text-[15px] font-bold tracking-tight text-white`}>{t("brand")}</span>}
     </Link>
   );

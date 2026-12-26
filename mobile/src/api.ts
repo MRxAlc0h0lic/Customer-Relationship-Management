@@ -27,7 +27,7 @@ export async function call<T>(path: string, body?: unknown): Promise<T> {
   try {
     res = await fetch(`${await server()}${path}`, {
       method: body === undefined ? "GET" : "POST",
-      headers: { "content-type": "application/json", "user-agent": "PlanB-Attendance/1.0", ...(token ? { authorization: `Bearer ${token}` } : {}) },
+      headers: { "content-type": "application/json", "user-agent": "LeadGroup/1.0", ...(token ? { authorization: `Bearer ${token}` } : {}) },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {

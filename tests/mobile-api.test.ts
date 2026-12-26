@@ -74,5 +74,7 @@ describe("mobile API (bearer sessions)", () => {
 
   it("company logos are public (the launcher and sign-in pages show them before sign-in)", () => {
     expect(middleware(req("/brands/plan-b.png")).status).toBe(200);
+    expect(middleware(req("/icon.png")).status).toBe(200);
+    expect(middleware(req("/apple-icon.png")).status).toBe(200);
   });
 });

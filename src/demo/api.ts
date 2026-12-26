@@ -300,7 +300,7 @@ function registrationOptions(db: DemoDB) {
   const u = me(db);
   return {
     challenge: challenge(),
-    rp: { name: "Control Tower CRM (demo)", id: location.hostname },
+    rp: { name: "Lead Group (demo)", id: location.hostname },
     user: { id: b64url(new TextEncoder().encode(u.id)), name: u.email, displayName: u.name },
     pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
     timeout: 60_000,
