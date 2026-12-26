@@ -8,7 +8,7 @@ try {
   node desktop/make-icon.mjs
   New-Item -ItemType Directory -Force $Out | Out-Null
   $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
-  & $csc /nologo /target:winexe /optimize+ /win32icon:desktop\lead-group.ico /reference:System.Windows.Forms.dll "/out:$Out\Lead Group.exe" desktop\LeadGroup.cs
+  & $csc /nologo /target:winexe /optimize+ /win32icon:desktop\lead-group.ico /reference:System.Windows.Forms.dll /reference:Microsoft.CSharp.dll /reference:System.Core.dll "/out:$Out\Lead Group.exe" desktop\LeadGroup.cs
   if ($LASTEXITCODE -ne 0) { throw "csc failed" }
   Get-Item "$Out\Lead Group.exe" | Select-Object FullName, Length
 } finally { Pop-Location }

@@ -9,6 +9,13 @@
 
 ## The Windows EXE
 
+When `Lead Group.exe` is first opened from a download, it installs itself for that Windows user:
+- it copies itself to `%LOCALAPPDATA%\Programs\Lead Group` (no admin rights needed);
+- it adds a desktop shortcut and a Start-menu shortcut;
+- it then opens.
+
+The exe is not code-signed, so Windows SmartScreen shows "Windows protected your PC" the first time. Choose **More info → Run anyway**. Removing that warning needs a code-signing certificate.
+
 `Lead Group.exe` is a small launcher (about 100 KB). It opens the site in its own app window in
 Microsoft Edge, with its own icon and taskbar entry. Fingerprint, Face ID and Windows Hello work there
 exactly as in the browser.

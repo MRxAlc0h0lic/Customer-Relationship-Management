@@ -17,7 +17,46 @@ static class LeadGroup
     [STAThread]
     static void Main()
     {
-        string dir = AppDomain.CurrentDomain.BaseDirectory;
+        // First run from a download: install for this Windows user (no admin needed), add desktop and
+        // Start-menu shortcuts, then run the installed copy.
+        string installDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "Lead Group");
+        string installedExe = Path.Combine(installDir, "Lead Group.exe");
+        string self = Process.GetCurrentProcess().MainModule.FileName;
+        if (!string.Equals(Path.GetFullPath(self), Path.GetFullPath(installedExe), StringComparison.OrdinalIgnoreCase))
+        {
+            try
+            {
+                Directory.CreateDirectory(installDir);
+                File.Copy(self, installedExe, true);
+                string cfgHere = Path.Combine(Path.GetDirectoryName(self), "server.txt");
+                if (File.Exists(cfgHere)) File.Copy(cfgHere, Path.Combine(installDir, "server.txt"), true);
+                Shortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "Lead Group.lnk"), installedExe);
+                Shortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Lead Group.lnk"), installedExe);
+                Process.Start(new ProcessStartInfo(installedExe) { UseShellExecute = false });
+                return;
+            }
+            catch (Exception e)
+            {
+                MessageBox.Show("Lead Group could not be installed: " + e.Message + "\n\nIt will open without installing.", "Lead Group", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        }
+        Open(AppDomain.CurrentDomain.BaseDirectory);
+    }
+
+    static void Shortcut(string lnk, string target)
+    {
+        Type t = Type.GetTypeFromProgID("WScript.Shell");
+        dynamic shell = Activator.CreateInstance(t);
+        dynamic sc = shell.CreateShortcut(lnk);
+        sc.TargetPath = target;
+        sc.WorkingDirectory = Path.GetDirectoryName(target);
+        sc.IconLocation = target + ",0";
+        sc.Description = "Lead Group";
+        sc.Save();
+    }
+
+    static void Open(string dir)
+    {
         string server = DefaultServer;
         string cfg = Path.Combine(dir, "server.txt");
         if (File.Exists(cfg))
