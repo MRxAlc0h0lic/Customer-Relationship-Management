@@ -46,7 +46,7 @@ export function Sidebar({ user, companies, current, brand, nav }: { user: ShellU
       <nav aria-label={t("shell.nav")}>
         <CompanyNav items={nav} />
       </nav>
-      <div className="mt-auto flex items-center justify-between gap-2 border-t border-white/10 pt-3">
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3">
         <UserMenu up name={lang === "ar" && user.nameAr ? user.nameAr : user.name} email={user.email} isFounder={user.isFounder} />
         <PrefControls />
       </div>

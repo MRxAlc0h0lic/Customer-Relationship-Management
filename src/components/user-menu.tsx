@@ -20,7 +20,7 @@ export function UserMenu({ name, email, isFounder, up = false }: { name: string;
         aria-haspopup="menu"
       >
         <span className="flex h-6 w-6 items-center justify-center rounded-full bg-accent/15 font-mono text-[10px] text-accent">{name.slice(0, 2).toUpperCase()}</span>
-        <span className={`${up ? "inline" : "hidden lg:inline"} max-w-[140px] truncate`}>{name}</span>
+        <span className={`${up ? "inline max-w-[110px]" : "hidden max-w-[140px] lg:inline"} truncate`}>{name}</span>
         {isFounder && <span className="rounded bg-amber-400/15 px-1 text-[9px] text-amber-300">{t("role.founderBadge")}</span>}
       </button>
       {open && (

@@ -59,7 +59,7 @@ export function AppShell({
         {open && <div className="fixed inset-0 z-40 bg-black/50 lg:hidden" onClick={() => setOpen(false)} aria-hidden />}
         <aside
           id="app-sidebar"
-          className={`fixed inset-y-0 start-0 z-50 w-[280px] overflow-y-auto border-e border-white/10 bg-[#0a0f1a] transition-transform duration-200 lg:sticky lg:top-0 lg:z-auto lg:max-h-screen lg:w-auto lg:translate-x-0 lg:self-start lg:bg-[rgba(10,15,26,.55)] lg:transition-none ${
+          className={`fixed inset-y-0 start-0 z-50 w-[280px] overflow-y-auto border-e border-white/10 bg-[#0a0f1a] transition-transform duration-200 lg:static lg:z-auto lg:w-auto lg:translate-x-0 lg:overflow-visible lg:bg-[rgba(10,15,26,.55)] lg:transition-none ${
             open ? "translate-x-0" : "max-lg:invisible max-lg:-translate-x-full max-lg:rtl:translate-x-full"
           } light-sidebar lg:rounded-s-shell`}
         >
@@ -68,7 +68,9 @@ export function AppShell({
               ✕
             </button>
           </div>
-          <Sidebar user={user} companies={companies} current={current} brand={brand} nav={nav} />
+          <div className="lg:sticky lg:top-0 lg:h-screen lg:max-h-screen lg:overflow-y-auto">
+            <Sidebar user={user} companies={companies} current={current} brand={brand} nav={nav} />
+          </div>
         </aside>
         <main className="min-w-0 px-[clamp(14px,2.4vw,34px)] py-7">{children}</main>
         {showFeed && <aside className="hidden min-w-0 border-s border-white/10 p-5 xl:block">{feed}</aside>}

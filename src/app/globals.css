@@ -336,6 +336,7 @@ html.light .light-sidebar {
   min-height: 100dvh;
   display: grid;
   place-items: center;
+  grid-template-columns: minmax(0, 1fr);
   padding: 72px 16px 32px;
   overflow: hidden;
   isolation: isolate;
@@ -414,8 +415,14 @@ html.light .auth-stage .ring { border-color: #0b3a8226; }
   position: relative;
   z-index: 3;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   width: min(420px, 100%);
+  min-width: 0;
+}
+.auth-stage .stage > * {
+  max-width: 100%;
+  min-width: 0;
 }
 .auth-stage .stage.wide { width: min(1200px, 100%); }
 .auth-stage .orb {
