@@ -20,22 +20,22 @@ export interface TopBarCompany {
   hasAccounts?: boolean;
 }
 
-/** Brand mark + "Control Tower CRM" wordmark. */
-export function Wordmark({ compact = false }: { compact?: boolean }) {
+/** Brand mark + "Control Tower CRM" wordmark (`full` always shows the name; `color` tints the mark). */
+export function Wordmark({ compact = false, full = false, color }: { compact?: boolean; full?: boolean; color?: string }) {
   const { t } = usePrefs();
   return (
     <Link href="/" className="flex shrink-0 items-center gap-2" aria-label={t("brand")} title={t("brand")}>
-      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent text-accent-fg shadow-glow" aria-hidden>
+      <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent text-accent-fg shadow-glow" style={color ? { background: color } : undefined} aria-hidden>
         <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
           <path d="M12 3v18M5 8l7-5 7 5M7 21h10" />
         </svg>
       </span>
-      {!compact && <span className="hidden whitespace-nowrap text-sm font-semibold tracking-tight text-white lg:inline">{t("brand")}</span>}
+      {!compact && <span className={`${full ? "inline" : "hidden lg:inline"} whitespace-nowrap text-[15px] font-bold tracking-tight text-white`}>{t("brand")}</span>}
     </Link>
   );
 }
 
-function useOutside(open: boolean, close: () => void) {
+export function useOutside(open: boolean, close: () => void) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -51,7 +51,7 @@ function useOutside(open: boolean, close: () => void) {
   return ref;
 }
 
-function QuickCreate({ company }: { company: TopBarCompany }) {
+export function QuickCreate({ company }: { company: TopBarCompany }) {
   const { t } = usePrefs();
   const [open, setOpen] = useState(false);
   const ref = useOutside(open, () => setOpen(false));
@@ -81,7 +81,7 @@ function QuickCreate({ company }: { company: TopBarCompany }) {
   );
 }
 
-function Notifications({ auditHref }: { auditHref: string | null }) {
+export function Notifications({ auditHref }: { auditHref: string | null }) {
   const { t } = usePrefs();
   const [open, setOpen] = useState(false);
   const [counts, setCounts] = useState<{ overdue: number; today: number } | null>(null);
@@ -128,14 +128,14 @@ function Notifications({ auditHref }: { auditHref: string | null }) {
   );
 }
 
-function Search({ slug }: { slug: string }) {
+export function Search({ slug, block = false }: { slug: string; block?: boolean }) {
   const { t } = usePrefs();
   const router = useRouter();
   const [q, setQ] = useState("");
   return (
     <form
       role="search"
-      className="relative hidden min-w-0 max-w-sm flex-1 md:block"
+      className={block ? "relative min-w-0" : "relative hidden min-w-0 max-w-sm flex-1 md:block"}
       onSubmit={(e) => {
         e.preventDefault();
         if (q.trim().length >= 2) router.push(`/c/${slug}/search?q=${encodeURIComponent(q.trim())}`);
@@ -145,7 +145,7 @@ function Search({ slug }: { slug: string }) {
         <circle cx="11" cy="11" r="7" />
         <path d="m20 20-3.5-3.5" />
       </svg>
-      <input className="input !h-8 !rounded-full !py-0 !ps-9 text-sm" placeholder={t("search.placeholder")} value={q} onChange={(e) => setQ(e.target.value)} aria-label={t("search.title")} />
+      <input className={block ? "input !ps-9" : "input !h-8 !min-h-0 !rounded-full !py-0 !ps-9 text-sm"} placeholder={t("search.placeholder")} value={q} onChange={(e) => setQ(e.target.value)} aria-label={t("search.title")} />
     </form>
   );
 }

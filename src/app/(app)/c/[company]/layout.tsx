@@ -6,7 +6,8 @@ import { COMPANY_META, SCALE_LABELS, SEGMENT_LABELS, type CompanyKind } from "@/
 import { Badge } from "@/components/ui";
 import { RESOURCES } from "@/lib/resources";
 import { can, ROLE_LABELS } from "@/lib/rbac";
-import { CompanyNav } from "@/components/company-nav";
+import { AppShell } from "@/components/shell/app-shell";
+import { shellData } from "@/server/shell";
 
 export default async function CompanyLayout({ children, params }: { children: React.ReactNode; params: Promise<{ company: string }> }) {
   const { company } = await params;
@@ -38,11 +39,9 @@ export default async function CompanyLayout({ children, params }: { children: Re
   if (ctx.role === "FOUNDER_ADMIN" || ctx.role === "COMPANY_ADMIN") admin.push({ href: `${base}/audit`, label: t("ws.audit"), icon: "⌚" });
   if (admin.length) admin[0].section = t("ws.administration");
 
-  return (
-    <div className="mx-auto flex max-w-[1500px] gap-6 px-4 py-6" style={{ ["--ws" as string]: ctx.company.color }}>
-      <aside className="hidden w-56 shrink-0 lg:block">
-        <div className="sticky top-20 space-y-4">
-          <div className="panel p-4">
+  const shell = await shellData();
+  const brand = (
+          <div className="rounded-box border border-white/10 bg-white/[0.04] p-3">
             <div className="flex items-center gap-2">
               <span className="h-2.5 w-2.5 rounded-full" style={{ background: ctx.company.color, boxShadow: `0 0 12px ${ctx.company.color}` }} />
               <span className="font-semibold text-white" dir="ltr">{ctx.company.name}</span>
@@ -56,13 +55,9 @@ export default async function CompanyLayout({ children, params }: { children: Re
             </div>
             <div className="mt-2 text-[11px] font-medium text-accent">{roleLabel(lang, ctx.role, ROLE_LABELS[ctx.role])}</div>
           </div>
-          <CompanyNav items={[...items, ...admin]} />
-        </div>
-      </aside>
-      <main className="min-w-0 flex-1">
-        <div className="mb-4 lg:hidden">
-          <CompanyNav items={[...items, ...admin]} compact />
-        </div>
+  );
+  return (
+    <AppShell user={shell.user} companies={shell.companies} current={ctx.company.slug} brand={brand} nav={[...items, ...admin]}>
         {ctx.company.lifecycleStatus === "PRE_LAUNCH" && (
           <div className="mb-4 rounded-lg border border-violet-400/40 bg-violet-400/10 px-4 py-3 text-sm text-violet-200" role="status">
             <span className="font-semibold">{t("ws.preLaunch", { name: ctx.company.legalName ?? ctx.company.name })}</span>
@@ -79,7 +74,6 @@ export default async function CompanyLayout({ children, params }: { children: Re
           </div>
         )}
         {children}
-      </main>
-    </div>
+    </AppShell>
   );
 }
