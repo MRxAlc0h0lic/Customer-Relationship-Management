@@ -2,6 +2,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { usePrefs } from "./prefs";
+import { dateTime } from "@/lib/format";
 
 /** Plan B KPI tile: a big pastel card with dark text. Links (and lifts on hover) when `href` is set. */
 export function KpiTile({ label, value, hint, href, tint }: { label: string; value: ReactNode; hint?: ReactNode; href?: string; tint: string }) {
@@ -54,9 +55,10 @@ export function BarPanel({ title, rows, empty, children }: { title: string; rows
 }
 
 /** Right-hand column on the dashboard: my open tasks, and recent changes for admins. */
-export function ActivityFeed({ company, upcoming, audit }: { company: string; upcoming: { id: string; subject: string; dueAt: string | null }[]; audit: { id: string; action: string; entity: string; actorName: string | null; createdAt: string }[] | null }) {
-  const { lang, t } = usePrefs();
-  const fmt = (iso: string) => new Date(iso).toLocaleString(lang === "ar" ? "ar-EG" : "en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+export function ActivityFeed({ company, upcoming, audit }: { company: string; upcoming: { id: string; subject: string; dueAt: string | null; overdue: boolean }[]; audit: { id: string; action: string; entity: string; actorName: string | null; createdAt: string }[] | null }) {
+  const { t } = usePrefs();
+  // Fixed app time zone (lib/format) so the server and browser print the same text.
+  const fmt = (iso: string) => dateTime(iso);
   return (
     <div className="space-y-6">
       <h2 className="text-[17px] font-bold text-white">{t("feed.title")}</h2>
@@ -70,7 +72,7 @@ export function ActivityFeed({ company, upcoming, audit }: { company: string; up
               <li key={a.id}>
                 <Link href={`/c/${company}/tasks`} className="block rounded-[10px] bg-white/[0.04] px-3 py-2 hover:bg-white/[0.08]">
                   <span className="block truncate text-sm text-slate-200" dir="auto">{a.subject}</span>
-                  <span className={`text-xs ${a.dueAt && new Date(a.dueAt) < new Date() ? "text-rose-300" : "text-slate-500"}`}>{a.dueAt ? fmt(a.dueAt) : t("feed.noDate")}</span>
+                  <span className={`text-xs ${a.overdue ? "text-rose-300" : "text-slate-500"}`}>{a.dueAt ? fmt(a.dueAt) : t("feed.noDate")}</span>
                 </Link>
               </li>
             ))}

@@ -59,14 +59,32 @@ html[lang="ar"] .badge {
 
 @layer components {
   /* Plan B glass surfaces */
+  /* The blur lives on a ::before layer: backdrop-filter on the element itself would make it the
+     containing block for every position:fixed descendant (modals, drawers would be trapped inside). */
   .glass {
+    position: relative;
     background: rgba(255, 255, 255, 0.06);
     border: 1px solid rgba(255, 255, 255, 0.1);
+  }
+  .glass::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
     -webkit-backdrop-filter: blur(24px) saturate(1.2);
     backdrop-filter: blur(24px) saturate(1.2);
   }
   html.light .glass {
     @apply border-ink-700 bg-ink-900 shadow-sm;
+  }
+  html.light .glass::before {
+    display: none;
+  }
+  .kpi-warn {
+    color: #be123c;
+    font-weight: 600;
   }
   /* Unblurred glass for many small cards (kanban), cheaper than backdrop-filter */
   .card-soft {

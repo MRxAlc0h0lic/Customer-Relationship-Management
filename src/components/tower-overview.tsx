@@ -52,7 +52,7 @@ export function TowerOverview({ initial }: { initial: Overview }) {
         <KpiTile tint="#c9dcff" label={tr("ov.pipeline")} value={compact(t.pipelineValue)} hint={tr("ov.pipelineHint")} />
         <KpiTile tint="#b9f0e6" label={tr("ov.won")} value={compact(t.wonValue)} />
         <KpiTile tint="#d4f5c9" label={tr("ov.live")} value={t.liveUsers} hint={tr("ov.liveHint")} />
-        <KpiTile tint="#ffe2b8" label={tr("ov.leads")} value={t.activeLeads} hint={<span className={t.overdueTasks ? "font-semibold text-rose-700" : ""}>{tr("ov.overdue", { n: t.overdueTasks })}</span>} />
+        <KpiTile tint="#ffe2b8" label={tr("ov.leads")} value={t.activeLeads} hint={<span className={t.overdueTasks ? "kpi-warn" : ""}>{tr("ov.overdue", { n: t.overdueTasks })}</span>} />
         <KpiTile tint="#e5e1ff" label={tr("ov.suspended")} value={t.suspendedUsers} href="/control-tower/users" />
         <KpiTile tint="#dfe7f2" label={tr("ov.frozen")} value={t.frozenRecords} hint={`${tr("ov.review")} ${arrow}`} href="/control-tower/frozen" />
         <KpiTile tint={t.failedLogins24h >= 5 ? "#ffc9c9" : "#dfe7f2"} label={tr("ov.failed")} value={t.failedLogins24h} href="/control-tower/access" />

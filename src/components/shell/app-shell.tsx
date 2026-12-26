@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import type { NavItem } from "@/components/company-nav";
 import { usePrefs } from "@/components/prefs";
@@ -33,9 +33,18 @@ export function AppShell({
   const { t } = usePrefs();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const menuRef = useRef<HTMLButtonElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const wasOpen = useRef(false);
   const showFeed = Boolean(feed) && (!feedPath || pathname === feedPath);
 
   useEffect(() => setOpen(false), [pathname]);
+  // Phone drawer focus: move focus in on open, give it back to the Menu button on close.
+  useEffect(() => {
+    if (open) closeRef.current?.focus();
+    else if (wasOpen.current) menuRef.current?.focus();
+    wasOpen.current = open;
+  }, [open]);
   useEffect(() => {
     if (!open) return;
     const k = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
@@ -47,7 +56,7 @@ export function AppShell({
     <div className="glass mx-auto my-0 min-h-screen max-w-[1500px] lg:my-[clamp(10px,2.5vw,32px)] lg:min-h-[calc(100vh-2*clamp(10px,2.5vw,32px))] lg:rounded-shell" style={{ ["--ws" as string]: companies.find((c) => c.slug === current)?.color }}>
       {/* Phone / tablet header */}
       <div className="flex items-center gap-3 border-b border-white/10 px-4 py-3 lg:hidden">
-        <button type="button" className="icon-btn" onClick={() => setOpen(true)} aria-expanded={open} aria-controls="app-sidebar" aria-label={t("shell.menu")} title={t("shell.menu")}>
+        <button ref={menuRef} type="button" className="icon-btn" onClick={() => setOpen(true)} aria-expanded={open} aria-controls="app-sidebar" aria-label={t("shell.menu")} title={t("shell.menu")}>
           <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
             <path d="M4 7h16M4 12h16M4 17h16" />
           </svg>
@@ -64,7 +73,7 @@ export function AppShell({
           } light-sidebar lg:rounded-s-shell`}
         >
           <div className="flex justify-end p-2 pb-0 lg:hidden">
-            <button type="button" className="icon-btn" onClick={() => setOpen(false)} aria-label={t("shell.close")} title={t("shell.close")}>
+            <button ref={closeRef} type="button" className="icon-btn" onClick={() => setOpen(false)} aria-label={t("shell.close")} title={t("shell.close")}>
               ✕
             </button>
           </div>
@@ -72,7 +81,8 @@ export function AppShell({
             <Sidebar user={user} companies={companies} current={current} brand={brand} nav={nav} />
           </div>
         </aside>
-        <main className="min-w-0 px-[clamp(14px,2.4vw,34px)] py-7">{children}</main>
+        {/* While the phone drawer is open, the page behind it is inert (no Tab, no clicks, hidden from AT). */}
+        <main className="min-w-0 px-[clamp(14px,2.4vw,34px)] py-7" inert={open ? true : undefined}>{children}</main>
         {showFeed && <aside className="hidden min-w-0 border-s border-white/10 p-5 xl:block">{feed}</aside>}
       </div>
     </div>

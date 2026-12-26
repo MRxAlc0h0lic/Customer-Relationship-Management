@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect } from "react";
+import { createPortal } from "react-dom";
 import type { FieldDef } from "@/lib/resources";
 import { fieldLabel } from "@/lib/i18n";
 import { date, dateTime, money } from "@/lib/format";
@@ -107,7 +108,9 @@ export function RecordDrawer({
     </dl>
   );
 
-  return (
+  if (typeof document === "undefined") return null;
+  // Portal to <body>: glass ancestors must never become the containing block of this fixed drawer.
+  return createPortal(
     <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label={title}>
       <div className="absolute inset-0 bg-black/40 backdrop-blur-[1px]" onClick={onClose} />
       <aside className="drawer absolute inset-y-0 end-0 flex w-full max-w-2xl flex-col rounded-s-tile border-s border-ink-600 bg-ink-900 shadow-2xl">
@@ -177,6 +180,7 @@ export function RecordDrawer({
           )}
         </div>
       </aside>
-    </div>
+    </div>,
+    document.body,
   );
 }

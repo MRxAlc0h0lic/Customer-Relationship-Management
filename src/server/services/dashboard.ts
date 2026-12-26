@@ -131,5 +131,10 @@ export async function companyFeed(ctx: CompanyCtx) {
     const page = await companyAudit(ctx, { page: 1 });
     audit = page.rows.slice(0, 8).map((r) => ({ id: r.id, action: r.action, entity: r.entity, actorName: r.actor?.name ?? null, createdAt: new Date(r.createdAt).toISOString() }));
   }
-  return { upcoming: upcoming.map((a) => ({ id: a.id, subject: a.subject, dueAt: a.dueAt ? a.dueAt.toISOString() : null })), audit };
+  const now = Date.now();
+  return {
+    // `overdue` is decided here so server and browser render the same markup (no hydration drift).
+    upcoming: upcoming.map((a) => ({ id: a.id, subject: a.subject, dueAt: a.dueAt ? a.dueAt.toISOString() : null, overdue: !!a.dueAt && a.dueAt.getTime() < now })),
+    audit,
+  };
 }

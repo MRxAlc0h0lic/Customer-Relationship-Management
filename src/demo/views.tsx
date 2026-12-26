@@ -381,7 +381,7 @@ export function DemoCompanyDashboard({ slug }: { slug: string }) {
         <KpiTile tint={c.color} label={t("dash.pipelineValue")} value={compact(c.stats.pipelineValue)} hint={t("dash.openDeals", { n: c.stats.openDeals })} />
         <KpiTile tint="#b9f0e6" label={t("dash.won")} value={compact(c.stats.wonValue)} hint={t("dash.dealsWon", { n: c.stats.wonDeals })} />
         <KpiTile tint="#c9dcff" label={t("dash.contacts")} value={c.stats.contacts} hint={t("dash.activeLeads", { n: c.stats.activeLeads })} />
-        <KpiTile tint="#ffe2b8" label={t("dash.tasks")} value={tasks.counts.today + tasks.counts.upcoming} hint={<span className={tasks.counts.overdue ? "font-semibold text-rose-700" : ""}>{t("dash.overdue", { n: tasks.counts.overdue })}</span>} href={`/c/${c.slug}/tasks`} />
+        <KpiTile tint="#ffe2b8" label={t("dash.tasks")} value={tasks.counts.today + tasks.counts.upcoming} hint={<span className={tasks.counts.overdue ? "kpi-warn" : ""}>{t("dash.overdue", { n: tasks.counts.overdue })}</span>} href={`/c/${c.slug}/tasks`} />
       </div>
       <div className="mt-6 grid grid-cols-1 gap-3.5 xl:grid-cols-3">
         <div className="space-y-3.5 xl:col-span-2">

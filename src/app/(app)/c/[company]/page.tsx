@@ -23,7 +23,7 @@ export default async function CompanyDashboard({ params }: { params: Promise<{ c
         <KpiTile tint={ctx.company.color} label={t("dash.pipelineValue")} value={compact(d.pipelineValue)} hint={t("dash.openDeals", { n: d.openDeals })} href={`${base}/pipeline?view=table`} />
         <KpiTile tint="#b9f0e6" label={t("dash.won")} value={compact(d.wonValue)} hint={t("dash.dealsWon", { n: d.wonDeals })} href={filterHref(`${base}/pipeline?view=table`, "status", "WON")} />
         <KpiTile tint="#c9dcff" label={t("dash.contacts")} value={d.contacts} hint={t("dash.activeLeads", { n: (d.leadsByStatus.NEW ?? 0) + (d.leadsByStatus.CONTACTED ?? 0) + (d.leadsByStatus.QUALIFIED ?? 0) })} href={`${base}/contacts`} />
-        <KpiTile tint="#ffe2b8" label={t("dash.tasks")} value={d.tasksDue} hint={<span className={d.overdue ? "font-semibold text-rose-700" : ""}>{t("dash.overdue", { n: d.overdue })}</span>} href={d.overdue > 0 ? `${base}/tasks?bucket=overdue` : `${base}/tasks`} />
+        <KpiTile tint="#ffe2b8" label={t("dash.tasks")} value={d.tasksDue} hint={<span className={d.overdue ? "kpi-warn" : ""}>{t("dash.overdue", { n: d.overdue })}</span>} href={d.overdue > 0 ? `${base}/tasks?bucket=overdue` : `${base}/tasks`} />
       </div>
 
       {Object.keys(d.specific).length > 0 && (

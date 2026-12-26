@@ -11,6 +11,8 @@ describe("dashboard activity feed", () => {
     expect(feed.upcoming.length).toBeLessThanOrEqual(8);
     const ids = feed.upcoming.map((x) => x.id);
     const rows = await db.activity.findMany({ where: { id: { in: ids } } });
+    const now = Date.now();
+    for (const item of feed.upcoming) expect(item.overdue).toBe(item.dueAt !== null && new Date(item.dueAt).getTime() < now);
     for (const r of rows) {
       expect(r.companyId).toBe(c.company.id);
       expect(r.assigneeId === c.actor.id || (r.assigneeId === null && r.createdById === c.actor.id)).toBe(true);
