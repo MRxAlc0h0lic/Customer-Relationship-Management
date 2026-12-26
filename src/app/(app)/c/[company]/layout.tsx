@@ -8,6 +8,8 @@ import { RESOURCES } from "@/lib/resources";
 import { can, ROLE_LABELS } from "@/lib/rbac";
 import { AppShell } from "@/components/shell/app-shell";
 import { shellData } from "@/server/shell";
+import { companyFeed } from "@/server/services/dashboard";
+import { ActivityFeed } from "@/components/dash";
 
 export default async function CompanyLayout({ children, params }: { children: React.ReactNode; params: Promise<{ company: string }> }) {
   const { company } = await params;
@@ -39,7 +41,7 @@ export default async function CompanyLayout({ children, params }: { children: Re
   if (ctx.role === "FOUNDER_ADMIN" || ctx.role === "COMPANY_ADMIN") admin.push({ href: `${base}/audit`, label: t("ws.audit"), icon: "⌚" });
   if (admin.length) admin[0].section = t("ws.administration");
 
-  const shell = await shellData();
+  const [shell, feed] = await Promise.all([shellData(), companyFeed(ctx)]);
   const brand = (
           <div className="rounded-box border border-white/10 bg-white/[0.04] p-3">
             <div className="flex items-center gap-2">
@@ -57,7 +59,7 @@ export default async function CompanyLayout({ children, params }: { children: Re
           </div>
   );
   return (
-    <AppShell user={shell.user} companies={shell.companies} current={ctx.company.slug} brand={brand} nav={[...items, ...admin]}>
+    <AppShell user={shell.user} companies={shell.companies} current={ctx.company.slug} brand={brand} nav={[...items, ...admin]} feed={<ActivityFeed company={ctx.company.slug} {...feed} />} feedPath={base}>
         {ctx.company.lifecycleStatus === "PRE_LAUNCH" && (
           <div className="mb-4 rounded-lg border border-violet-400/40 bg-violet-400/10 px-4 py-3 text-sm text-violet-200" role="status">
             <span className="font-semibold">{t("ws.preLaunch", { name: ctx.company.legalName ?? ctx.company.name })}</span>

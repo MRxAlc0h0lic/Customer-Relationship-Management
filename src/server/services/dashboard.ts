@@ -3,6 +3,7 @@ import { db } from "../db";
 import { serialize } from "../audit";
 import { can } from "@/lib/rbac";
 import type { CompanyCtx } from "../context";
+import { companyAudit } from "./activity-log";
 
 /** Company workspace KPIs; includes company-specific metrics for each tenant kind. */
 export async function companyDashboard(ctx: CompanyCtx) {
@@ -110,4 +111,25 @@ export async function companyDashboard(ctx: CompanyCtx) {
     byStage: stages.map((s) => ({ stage: stageNames[s.stageId] ?? "—", value: Number(s._sum.value ?? 0), count: s._count })),
     specific,
   });
+}
+
+/**
+ * Right-hand activity column on the company dashboard: the viewer's own open tasks (soonest first)
+ * and, for company admins only, the latest audit entries (via companyAudit, so its RBAC applies).
+ */
+export async function companyFeed(ctx: CompanyCtx) {
+  const mine = { OR: [{ assigneeId: ctx.actor.id }, { assigneeId: null, createdById: ctx.actor.id }] };
+  const upcoming = await db.activity.findMany({
+    where: { companyId: ctx.company.id, deletedAt: null, status: "OPEN", ...mine },
+    orderBy: [{ dueAt: { sort: "asc", nulls: "last" } }, { createdAt: "desc" }],
+    take: 8,
+    select: { id: true, subject: true, dueAt: true },
+  });
+  const isAdmin = ctx.role === "FOUNDER_ADMIN" || ctx.role === "COMPANY_ADMIN";
+  let audit: { id: string; action: string; entity: string; actorName: string | null; createdAt: string }[] | null = null;
+  if (isAdmin) {
+    const page = await companyAudit(ctx, { page: 1 });
+    audit = page.rows.slice(0, 8).map((r) => ({ id: r.id, action: r.action, entity: r.entity, actorName: r.actor?.name ?? null, createdAt: new Date(r.createdAt).toISOString() }));
+  }
+  return { upcoming: upcoming.map((a) => ({ id: a.id, subject: a.subject, dueAt: a.dueAt ? a.dueAt.toISOString() : null })), audit };
 }

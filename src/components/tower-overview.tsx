@@ -3,7 +3,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api-client";
 import { ago, compact, dateTime } from "@/lib/format";
-import { Badge, ErrorNote, Modal, Stat } from "./ui";
+import { Badge, ErrorNote, Modal } from "./ui";
+import { BarPanel, KpiTile } from "./dash";
 import { usePrefs } from "./prefs";
 
 type Overview = {
@@ -47,19 +48,30 @@ export function TowerOverview({ initial }: { initial: Overview }) {
   return (
     <div className="space-y-6">
       <ErrorNote error={error} />
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <Stat label={tr("ov.pipeline")} value={compact(t.pipelineValue)} hint={tr("ov.pipelineHint")} />
-        <Stat label={tr("ov.won")} value={compact(t.wonValue)} />
-        <Stat label={tr("ov.live")} value={<span className="text-emerald-300">{t.liveUsers}</span>} hint={tr("ov.liveHint")} />
-        <Stat label={tr("ov.leads")} value={t.activeLeads} hint={<span className={t.overdueTasks ? "text-rose-300" : ""}>{tr("ov.overdue", { n: t.overdueTasks })}</span>} />
-        <Stat label={tr("ov.suspended")} value={t.suspendedUsers} />
-        <Stat label={tr("ov.frozen")} value={t.frozenRecords} hint={<Link className="text-accent" href="/control-tower/frozen">{tr("ov.review")} {arrow}</Link>} />
-        <Stat label={tr("ov.failed")} value={<span className={t.failedLogins24h >= 5 ? "text-rose-300" : ""}>{t.failedLogins24h}</span>} />
-        <Stat label={tr("ov.paused")} value={d.companies.filter((c) => c.operationsPaused).length} />
+      <div className="grid grid-cols-2 gap-3.5 xl:grid-cols-4">
+        <KpiTile tint="#c9dcff" label={tr("ov.pipeline")} value={compact(t.pipelineValue)} hint={tr("ov.pipelineHint")} />
+        <KpiTile tint="#b9f0e6" label={tr("ov.won")} value={compact(t.wonValue)} />
+        <KpiTile tint="#d4f5c9" label={tr("ov.live")} value={t.liveUsers} hint={tr("ov.liveHint")} />
+        <KpiTile tint="#ffe2b8" label={tr("ov.leads")} value={t.activeLeads} hint={<span className={t.overdueTasks ? "font-semibold text-rose-700" : ""}>{tr("ov.overdue", { n: t.overdueTasks })}</span>} />
+        <KpiTile tint="#e5e1ff" label={tr("ov.suspended")} value={t.suspendedUsers} href="/control-tower/users" />
+        <KpiTile tint="#dfe7f2" label={tr("ov.frozen")} value={t.frozenRecords} hint={`${tr("ov.review")} ${arrow}`} href="/control-tower/frozen" />
+        <KpiTile tint={t.failedLogins24h >= 5 ? "#ffc9c9" : "#dfe7f2"} label={tr("ov.failed")} value={t.failedLogins24h} href="/control-tower/access" />
+        <KpiTile tint="#fff1b8" label={tr("ov.paused")} value={d.companies.filter((c) => c.operationsPaused).length} href="/control-tower/companies" />
+      </div>
+
+      <div className="grid grid-cols-2 gap-3.5 md:grid-cols-3 xl:grid-cols-6">
+        {d.companies.map((c) => (
+          <KpiTile key={c.id} tint={c.color} label={lang === "ar" && c.nameAr ? c.nameAr : c.name} value={compact(c.pipelineValue)} hint={tr("dash.openDeals", { n: c.openDeals })} href={`/c/${c.slug}`} />
+        ))}
+      </div>
+
+      <div className="grid grid-cols-1 gap-3.5 xl:grid-cols-2">
+        <BarPanel title={tr("ov.c.pipeline")} empty={tr("dash.noDeals")} rows={d.companies.map((c) => ({ key: c.id, label: c.name, value: c.pipelineValue, display: compact(c.pipelineValue), href: `/c/${c.slug}` }))} />
+        <BarPanel title={tr("ov.c.leads")} empty={tr("dash.noLeads")} rows={d.companies.map((c) => ({ key: c.id, label: c.name, value: c.activeLeads, display: String(c.activeLeads), href: `/c/${c.slug}/leads` }))} />
       </div>
 
       <section className="panel overflow-x-auto p-5">
-        <div className="kicker mb-3">{tr("ov.switchboard")}</div>
+        <h3 className="mb-3 text-[17px] font-bold text-white">{tr("ov.switchboard")}</h3>
         <table className="table-base">
           <thead>
             <tr>{(["ov.c.company", "ov.c.pipeline", "ov.c.won", "ov.c.leads", "ov.c.overdue", "ov.c.pr", "ov.c.reach", "ov.c.team", "ov.c.live", "ov.c.ops"] as const).map((k) => <th key={k}>{tr(k)}</th>)}</tr>
