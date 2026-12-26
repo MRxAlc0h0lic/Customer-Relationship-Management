@@ -1,4 +1,5 @@
 "use client";
+import { withBase } from "./base-path";
 
 export class ApiError extends Error {
   constructor(public status: number, message: string, public details?: unknown) {
@@ -15,7 +16,7 @@ export async function apiFetch<T = unknown>(url: string, init: RequestInit & { j
     credentials: "same-origin",
   });
   if (res.status === 401 && typeof window !== "undefined" && !url.includes("/api/auth/login")) {
-    window.location.href = "/login";
+    window.location.href = withBase("/login");
   }
   const body = res.headers.get("content-type")?.includes("application/json") ? await res.json() : null;
   if (!res.ok) {

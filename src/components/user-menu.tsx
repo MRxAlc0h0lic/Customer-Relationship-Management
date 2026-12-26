@@ -2,13 +2,14 @@
 import Link from "next/link";
 import { useState } from "react";
 import { usePrefs } from "./prefs";
+import { withBase } from "@/lib/base-path";
 
 export function UserMenu({ name, email, isFounder }: { name: string; email: string; isFounder: boolean }) {
   const { t } = usePrefs();
   const [open, setOpen] = useState(false);
   async function logout() {
     await fetch("/api/auth/logout", { method: "POST" });
-    window.location.href = "/";
+    window.location.href = withBase("/");
   }
   return (
     <div className="relative">

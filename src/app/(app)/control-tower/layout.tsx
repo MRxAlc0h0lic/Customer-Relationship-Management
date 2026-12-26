@@ -9,6 +9,7 @@ export default async function TowerLayout({ children }: { children: React.ReactN
   const { t } = await getPrefs();
   const items = [
     { href: "/control-tower", label: t("tower.overview"), section: t("tower.founder") },
+    { href: "/control-tower/attendance", label: t("att.monitorNav") },
     { href: "/control-tower/companies", label: t("tower.companies") },
     { href: "/control-tower/users", label: t("tower.users") },
     { href: "/control-tower/allowlist", label: t("tower.allowlist") },
@@ -16,7 +17,6 @@ export default async function TowerLayout({ children }: { children: React.ReactN
     { href: "/control-tower/frozen", label: t("tower.frozen") },
     { href: "/control-tower/audit", label: t("tower.audit"), section: t("tower.monitoring") },
     { href: "/control-tower/access", label: t("tower.access") },
-    { href: "/control-tower/attendance", label: t("att.monitorNav") },
   ];
   return (
     <div className="mx-auto flex max-w-[1500px] gap-6 px-4 py-6">

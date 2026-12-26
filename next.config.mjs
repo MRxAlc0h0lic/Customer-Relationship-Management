@@ -6,6 +6,7 @@ const securityHeaders = [
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
 ];
 
+// Full app (Vercel): server rendering, API routes, middleware, Prisma, real sign-in and RBAC.
 const nextConfig = {
   poweredByHeader: false,
   serverExternalPackages: ["@prisma/client", "bcryptjs"],
@@ -15,4 +16,22 @@ const nextConfig = {
   },
 };
 
-export default nextConfig;
+// Static preview (GitHub Pages), only when STATIC_EXPORT=true: a separate route tree made of the
+// *.static.tsx files (pageExtensions), so no API route, middleware, server page or Prisma code is
+// part of that build. Pages reuse the client components against an in-browser demo API (src/demo).
+const basePath = process.env.PAGES_BASE_PATH ?? "/Customer-Relationship-Management";
+const staticConfig = {
+  output: "export",
+  // Two entries on purpose: a one-item list reaches the app loader as a bare string without its dot.
+  pageExtensions: ["static.tsx", "static.ts"],
+  basePath,
+  trailingSlash: true,
+  images: { unoptimized: true },
+  poweredByHeader: false,
+  env: { NEXT_PUBLIC_STATIC_EXPORT: "true", NEXT_PUBLIC_BASE_PATH: basePath },
+  // Separate build cache, so a preview build never overwrites the full app's .next; the site itself
+  // is written to out/.
+  distDir: ".next-static",
+};
+
+export default process.env.STATIC_EXPORT === "true" ? staticConfig : nextConfig;

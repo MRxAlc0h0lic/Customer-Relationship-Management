@@ -712,3 +712,125 @@ export async function manualEntry(actor: Actor, input: unknown) {
     return logView(row);
   });
 }
+
+// ───────────── Founder: group-wide shift log, export and fingerprint review ─────────────
+
+const SHIFT_FILTERS = ["OPEN", "ON_TIME", "LATE", "CHECKED_OUT", "MANUAL_OVERRIDE"] as const;
+const logQuerySchema = z.object({
+  from: YMD.optional(),
+  to: YMD.optional(),
+  /** Company id, or "none" for untagged shifts. */
+  company: z.string().trim().min(1).max(60).optional(),
+  /** Employee name / Arabic name / email contains. */
+  q: z.string().trim().max(100).optional(),
+  status: z.enum(SHIFT_FILTERS).optional(),
+  method: z.enum(METHODS).optional(),
+});
+export type FounderLogQuery = z.infer<typeof logQuerySchema>;
+const MAX_LOG_DAYS = 366;
+const MAX_LOG_ROWS = 2000;
+
+function logFilter(input: unknown) {
+  const raw = Object.fromEntries(Object.entries((input ?? {}) as Record<string, unknown>).filter(([, v]) => v !== "" && v != null));
+  const q = logQuerySchema.parse(raw);
+  const to = q.to ?? todayYmd();
+  const from = q.from ?? to;
+  if (from > to) throw badRequest("The start date is after the end date");
+  if ((asDate(to).getTime() - asDate(from).getTime()) / 86400_000 > MAX_LOG_DAYS) throw badRequest(`Choose a range of at most ${MAX_LOG_DAYS} days`);
+  const and: Record<string, unknown>[] = [{ date: { gte: asDate(from), lte: asDate(to) } }];
+  if (q.company === "none") and.push({ companyId: null });
+  else if (q.company) and.push({ companyId: q.company });
+  if (q.q) and.push({ user: { OR: [{ name: { contains: q.q, mode: "insensitive" } }, { nameAr: { contains: q.q, mode: "insensitive" } }, { email: { contains: q.q, mode: "insensitive" } }] } });
+  if (q.status === "OPEN") and.push({ clockOutAt: null });
+  else if (q.status === "LATE") and.push({ lateMinutes: { gt: 0 } });
+  else if (q.status) and.push({ status: q.status });
+  if (q.method) and.push({ method: q.method });
+  return { query: q, from, to, where: { AND: and } };
+}
+
+/** Name of the enrolled device behind each fingerprint shift (or a short device-hash for the fallback). */
+async function deviceLabels(logs: AttendanceLog[]) {
+  const ids = [...new Set(logs.map((l) => l.credentialRef).filter((x): x is string => !!x))];
+  const creds = ids.length ? await db.attendanceCredential.findMany({ where: { id: { in: ids } }, select: { id: true, deviceName: true } }) : [];
+  const names = new Map(creds.map((c) => [c.id, c.deviceName]));
+  return (l: AttendanceLog) => (l.credentialRef ? (names.get(l.credentialRef) ?? "removed fingerprint") : l.deviceHash ? `device ${l.deviceHash.slice(0, 8)}` : null);
+}
+
+/**
+ * Every shift in the group for a date range, filtered by company, employee, status and verification
+ * method — the founders' single place to review attendance without opening each workspace.
+ */
+export async function founderLogs(actor: Actor, input: unknown) {
+  assertFounder(actor);
+  const { query, from, to, where } = logFilter(input);
+  const [rows, total] = await Promise.all([
+    db.attendanceLog.findMany({ where, include: LOG_INCLUDE, orderBy: [{ date: "desc" }, { clockInAt: "desc" }], take: MAX_LOG_ROWS }),
+    db.attendanceLog.count({ where }),
+  ]);
+  const device = await deviceLabels(rows);
+  const now = new Date();
+  return {
+    from,
+    to,
+    query,
+    total,
+    truncated: total > rows.length,
+    rows: rows.map((l) => ({ ...logView(l), device: device(l) })),
+    summary: {
+      shifts: total,
+      people: new Set(rows.map((l) => l.userId)).size,
+      minutes: rows.reduce((n, l) => n + (l.durationMinutes ?? (l.clockOutAt ? 0 : durationOf(l.clockInAt, now))), 0),
+      open: rows.filter((l) => !l.clockOutAt).length,
+      late: rows.filter((l) => l.lateMinutes > 0).length,
+      biometric: rows.filter((l) => l.method === "PASSKEY_BIOMETRIC").length,
+      fallback: rows.filter((l) => l.method === "DEVICE_PIN").length,
+      overridden: rows.filter((l) => l.status === "MANUAL_OVERRIDE").length,
+    },
+  };
+}
+
+/** CSV of the same filtered shift log across all companies (audited as an export). */
+export async function founderLogsCsv(actor: Actor, input: unknown) {
+  assertFounder(actor);
+  const { query, from, to, where } = logFilter(input);
+  const logs = await db.attendanceLog.findMany({
+    where,
+    include: { user: { select: { name: true, email: true } }, company: { select: { name: true } } },
+    orderBy: [{ date: "asc" }, { clockInAt: "asc" }],
+    take: 50_000,
+  });
+  const device = await deviceLabels(logs);
+  const header = ["date", "employee", "email", "company", "clock_in", "clock_out", "duration_minutes", "method", "device", "clock_out_method", "status", "late_minutes", "ip_address", "geo_lat", "geo_lng", "notes"];
+  const lines = logs.map((l) =>
+    [ymdOf(l.date), l.user.name, l.user.email, l.company?.name ?? "", fmtLocal(l.clockInAt), fmtLocal(l.clockOutAt), l.durationMinutes ?? "", l.method, device(l) ?? "", l.clockOutMethod ?? "", l.status, l.lateMinutes, l.ipAddress ?? "", l.geoLat ?? "", l.geoLng ?? "", l.notes ?? ""].map(csvCell).join(","),
+  );
+  await db.auditLog.create({ data: { actorId: actor.id, companyId: query.company && query.company !== "none" ? query.company : null, action: "export", entity: "attendance_logs", after: { scope: "all-companies", from, to, filters: query, rows: logs.length }, ip: actor.ip ?? null } });
+  return { filename: `attendance-all-companies-${from}_${to}.csv`, body: "\uFEFF" + [header.join(","), ...lines].join("\r\n") + "\r\n" };
+}
+
+/** Everyone in the group with their enrolled fingerprints (devices), for founder review. */
+export async function founderDevices(actor: Actor) {
+  assertFounder(actor);
+  const since = new Date(Date.now() - 30 * 86400_000);
+  const [users, creds, uses] = await Promise.all([
+    db.user.findMany({
+      where: { deletedAt: null, isSuspended: false, OR: [{ systemRole: "FOUNDER_ADMIN" }, { memberships: { some: { isSuspended: false } } }] },
+      select: { id: true, name: true, nameAr: true, email: true, systemRole: true, memberships: { where: { isSuspended: false }, select: { company: { select: { id: true, slug: true, name: true, color: true } } } } },
+      orderBy: { name: "asc" },
+    }),
+    db.attendanceCredential.findMany({ orderBy: { createdAt: "asc" } }),
+    db.attendanceLog.groupBy({ by: ["credentialRef"], where: { credentialRef: { not: null }, clockInAt: { gte: since } }, _count: true }),
+  ]);
+  const used = new Map(uses.map((u) => [u.credentialRef!, u._count]));
+  const byUser = new Map<string, typeof creds>();
+  for (const c of creds) byUser.set(c.userId, [...(byUser.get(c.userId) ?? []), c]);
+  const people = users.map((u) => ({
+    user: { id: u.id, name: u.name, nameAr: u.nameAr, email: u.email, isFounder: u.systemRole === "FOUNDER_ADMIN" },
+    companies: u.systemRole === "FOUNDER_ADMIN" ? [] : u.memberships.map((m) => m.company),
+    devices: (byUser.get(u.id) ?? []).map((c) => ({ id: c.id, deviceName: c.deviceName, createdAt: c.createdAt, lastUsedAt: c.lastUsedAt, transports: c.transports, uses30d: used.get(c.id) ?? 0 })),
+  }));
+  return {
+    people,
+    counts: { people: people.length, enrolled: people.filter((p) => p.devices.length).length, devices: creds.length },
+  };
+}

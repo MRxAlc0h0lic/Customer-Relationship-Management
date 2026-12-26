@@ -4,6 +4,7 @@ import Link from "next/link";
 import { apiFetch } from "@/lib/api-client";
 import { usePrefs } from "./prefs";
 import { Badge, ErrorNote, Modal, Stat } from "./ui";
+import { FounderDevices, FounderShiftLog } from "./founder-attendance-log";
 import { CompanyTag, MethodBadge, StatusPill, useAttFormat, type BoardRow, type Counts, type Log, type Rules, type Tag } from "./attendance-panel";
 
 interface CompanyBlock {
@@ -37,7 +38,78 @@ type Edit =
  * Founder Control Tower view of the single group-wide attendance record: totals, a per-company
  * breakdown, and everyone (each person once) with where they are working, plus adjust / manual entry.
  */
+type View = "live" | "log" | "devices";
+
+/** Top-of-Control-Tower entry to the all-companies attendance & biometrics view. */
+export function AttendanceTowerCard() {
+  const { lang, t } = usePrefs();
+  return (
+    <Link href="/control-tower/attendance" className="panel mb-4 flex items-center gap-4 p-4 transition hover:border-accent/60">
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent/15 text-lg text-accent" aria-hidden>☝</span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold text-white">{t("att.monitorNav")}</span>
+        <span className="block text-xs text-slate-400">{t("att.towerCard")}</span>
+      </span>
+      <span className="text-accent" aria-hidden>{lang === "ar" ? "←" : "→"}</span>
+    </Link>
+  );
+}
+
+/**
+ * Founder "All-companies attendance & biometrics": the live board, the filterable shift log with
+ * CSV export, and the fingerprint (device) review — for all six companies in one place.
+ */
 export function FounderAttendance({ today }: { today: string }) {
+  const { t } = usePrefs();
+  const [view, setView] = useState<View>("live");
+  const [tags, setTags] = useState<Tag[]>([]);
+  const [edit, setEdit] = useState<Edit | null>(null);
+  const [nonce, setNonce] = useState(0);
+  useEffect(() => {
+    try {
+      const v = new URLSearchParams(window.location.search).get("view");
+      if (v === "log" || v === "devices") setView(v);
+    } catch {
+      /* ignore */
+    }
+  }, []);
+  const pick = (v: View) => {
+    setView(v);
+    try {
+      const u = new URL(window.location.href);
+      u.searchParams.set("view", v);
+      window.history.replaceState(null, "", u);
+    } catch {
+      /* ignore */
+    }
+  };
+  return (
+    <div className="space-y-5">
+      <div className="seg" role="tablist" aria-label={t("att.monitorNav")}>
+        {(["live", "log", "devices"] as const).map((k) => (
+          <button key={k} role="tab" aria-selected={view === k} className="seg-opt" onClick={() => pick(k)}>
+            {k === "live" ? t("att.v.live") : k === "log" ? t("att.v.log") : t("att.v.devices")}
+          </button>
+        ))}
+      </div>
+      {view === "live" && <LiveBoard today={today} onTags={setTags} />}
+      {view === "log" && <TagsLoader today={today} tags={tags} onTags={setTags}>{(tg) => <FounderShiftLog key={nonce} today={today} tags={tg} onAdjust={(log, who) => setEdit({ kind: "log", log, who })} />}</TagsLoader>}
+      {view === "devices" && <TagsLoader today={today} tags={tags} onTags={setTags}>{(tg) => <FounderDevices tags={tg} />}</TagsLoader>}
+      {edit && <EditModal edit={edit} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); setNonce((n) => n + 1); }} />}
+    </div>
+  );
+}
+
+/** The company list comes with the monitor payload; load it once if another tab is opened first. */
+function TagsLoader({ today, tags, onTags, children }: { today: string; tags: Tag[]; onTags: (t: Tag[]) => void; children: (tags: Tag[]) => React.ReactNode }) {
+  useEffect(() => {
+    if (tags.length) return;
+    apiFetch<Monitor>(`/api/founder/attendance?date=${today}`).then((m) => onTags(m.tags), () => undefined);
+  }, [tags.length, today, onTags]);
+  return <>{children(tags)}</>;
+}
+
+function LiveBoard({ today, onTags }: { today: string; onTags: (t: Tag[]) => void }) {
   const { lang, t } = usePrefs();
   const f = useAttFormat();
   const [date, setDate] = useState(today);
@@ -47,7 +119,17 @@ export function FounderAttendance({ today }: { today: string }) {
   const [filter, setFilter] = useState<"all" | "ON_SHIFT" | "ABSENT" | "late">("all");
   const [edit, setEdit] = useState<Edit | null>(null);
 
-  const load = useCallback(() => apiFetch<Monitor>(`/api/founder/attendance?date=${date}`).then(setData, (e) => setError((e as Error).message)), [date]);
+  const load = useCallback(
+    () =>
+      apiFetch<Monitor>(`/api/founder/attendance?date=${date}`).then(
+        (m) => {
+          setData(m);
+          onTags(m.tags);
+        },
+        (e) => setError((e as Error).message),
+      ),
+    [date, onTags],
+  );
   useEffect(() => {
     void load();
     if (date !== today) return;
