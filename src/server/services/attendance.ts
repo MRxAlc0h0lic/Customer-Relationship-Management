@@ -117,13 +117,18 @@ export function relyingParty(origin: string | null) {
 
 // ───────────── Challenges ─────────────
 
-async function storeChallenge(userId: string, purpose: "register" | "authenticate", challenge: string) {
+/** "app" = the phone app's signed clock (attendance-app.ts). */
+type ChallengePurpose = "register" | "authenticate" | "app";
+/** Credentials made by the phone app (a device key, not a WebAuthn passkey). */
+export const APP_TRANSPORT = "app";
+
+export async function storeChallenge(userId: string, purpose: ChallengePurpose, challenge: string) {
   await db.attendanceChallenge.deleteMany({ where: { OR: [{ userId, purpose }, { expiresAt: { lt: new Date() } }] } });
   await db.attendanceChallenge.create({ data: { userId, purpose, challenge, expiresAt: new Date(Date.now() + CHALLENGE_TTL_MS) } });
 }
 
 /** Single use: the challenge is deleted whether or not verification succeeds. */
-async function takeChallenge(userId: string, purpose: "register" | "authenticate") {
+export async function takeChallenge(userId: string, purpose: ChallengePurpose) {
   const row = await db.attendanceChallenge.findFirst({ where: { userId, purpose }, orderBy: { createdAt: "desc" } });
   if (row) await db.attendanceChallenge.deleteMany({ where: { userId, purpose } });
   if (!row || row.expiresAt < new Date()) throw badRequest("The verification request expired. Try again.");
@@ -210,7 +215,7 @@ export async function removeCredential(actor: Actor, id: string, fromCompanyId: 
 
 export async function authenticationOptions(actor: Actor, origin: string | null) {
   const { rpID } = relyingParty(origin);
-  const creds = await db.attendanceCredential.findMany({ where: { userId: actor.id }, select: { credentialId: true, transports: true } });
+  const creds = await db.attendanceCredential.findMany({ where: { userId: actor.id, NOT: { transports: { has: APP_TRANSPORT } } }, select: { credentialId: true, transports: true } });
   if (!creds.length) throw badRequest("Enroll a fingerprint on this device first");
   const options = await generateAuthenticationOptions({
     rpID,
@@ -253,7 +258,7 @@ async function verifyPasskey(actor: Actor, origin: string | null, response: Auth
   const { rpID, origin: expectedOrigin } = relyingParty(origin);
   const expectedChallenge = await takeChallenge(actor.id, "authenticate");
   const cred = await db.attendanceCredential.findFirst({ where: { credentialId: response.id, userId: actor.id } });
-  if (!cred) throw forbidden("This fingerprint is not enrolled for your account");
+  if (!cred || cred.transports.includes(APP_TRANSPORT)) throw forbidden("This fingerprint is not enrolled for your account");
   let result;
   try {
     result = await verifyAuthenticationResponse({
@@ -324,7 +329,17 @@ const openShiftOf = (client: Tx, userId: string) =>
  */
 export async function clock(actor: Actor, input: unknown, meta: RequestMeta, current: CompanyCtx | null = null) {
   const data = clockSchema.parse(input);
+  const tag = await resolveTag(actor, data, current);
+  enforceMethod(tag, data.method, data.deviceId);
+  await assertGeofence(tag, data.geo);
+  const credentialRef = data.method === "PASSKEY_BIOMETRIC" ? await verifyPasskey(actor, meta.origin, data.response) : null;
+  return recordClock(actor, data, meta, tag, credentialRef);
+}
 
+export type ClockData = z.infer<typeof clockSchema>;
+
+/** The company whose rules apply: the requested tag for a clock-in, the open shift's tag for a clock-out. */
+export async function resolveTag(actor: Actor, data: Pick<ClockData, "action" | "company">, current: CompanyCtx | null): Promise<Company | null> {
   let tag: Company | null;
   if (data.action === "in") {
     const ctx = data.company === undefined ? current : data.company === null ? null : await companyCtx(actor, data.company);
@@ -335,10 +350,11 @@ export async function clock(actor: Actor, input: unknown, meta: RequestMeta, cur
     if (!open) throw badRequest("You are not clocked in");
     tag = open.company; // closing a shift follows the rules of the company it was started under
   }
-  enforceMethod(tag, data.method, data.deviceId);
-  await assertGeofence(tag, data.geo);
+  return tag;
+}
 
-  const credentialRef = data.method === "PASSKEY_BIOMETRIC" ? await verifyPasskey(actor, meta.origin, data.response) : null;
+/** Writes the clock-in / clock-out once every check (method, geofence, signature) has passed. */
+export async function recordClock(actor: Actor, data: ClockData, meta: { userAgent: string | null }, tag: Company | null, credentialRef: string | null) {
   const deviceHash = data.deviceId ? createHash("sha256").update(`${data.deviceId}|${meta.userAgent ?? ""}`).digest("hex").slice(0, 32) : null;
   const now = new Date();
 

@@ -2,17 +2,12 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/server/db";
 import { clock } from "@/server/services/attendance";
 import { actor, expectStatus, u } from "./helpers";
+import { OFFICE, setFence } from "./fence-helpers";
 
-// Office fence used by the real deployment (owner's laptop location).
-export const OFFICE = { lat: 29.9676043, lng: 31.2504469, radius: 150 };
+
 const meta = { origin: null, userAgent: "vitest" };
 const inside = { lat: OFFICE.lat + 0.0003, lng: OFFICE.lng, accuracy: 20 }; // ~33 m north
 const farAway = { lat: OFFICE.lat + 0.009, lng: OFFICE.lng, accuracy: 20 }; // ~1 km north
-
-export async function setFence(slug: string | null) {
-  await db.company.updateMany({ data: { officeLat: null, officeLng: null, allowedGeoRadiusM: null } });
-  if (slug) await db.company.update({ where: { slug }, data: { officeLat: OFFICE.lat, officeLng: OFFICE.lng, allowedGeoRadiusM: OFFICE.radius } });
-}
 
 const pin = (action: "in" | "out", geo?: unknown, company: string | null = null) => ({ action, method: "DEVICE_PIN", deviceId: "test-device-123", geo, company });
 
